@@ -43,8 +43,9 @@
   --purple-l:#ede9fe;
   --danger:#ef4444;
   --on-accent:#fff;
-  /* 운동 강도: 차가운 색 → 따뜻한 색(낮음 파랑 · 보통 주황 · 높음 빨강). 초록은 '목표·좋은 변화'에만 써요. 회색은 심박수가 없어 강도를 모를 때 */
-  --int-low:#3b82f6;--int-mid:#f59e0b;--int-high:#dc2626;--int-none:#9ca3af;
+  /* 운동 강도: 차가운 색 → 따뜻한 색(낮음 파랑 · 보통 주황 · 높음 빨강). 초록은 '목표·좋은 변화'에만 써요. 회색은 강도를 모를 때(심박수나 나이가 없음).
+     밝은 화면의 주황·회색은 막대 바탕(#f0f4f8)과 3:1 이상 구분되도록 진하게 했고, 색만으로 구분하지 않도록 글자('강도 보통')를 함께 적어요 */
+  --int-low:#3b82f6;--int-mid:#d27206;--int-high:#dc2626;--int-none:#7a828e;
   /* 글자 크기 단계(1rem = 17px). rem이라서 iPhone의 '글자 크기' 설정을 따라가요 */
   --fs-1:.7059rem;--fs-2:.8235rem;--fs-3:.9412rem;--fs-4:1.0588rem;--fs-5:1.1765rem;--fs-6:1.2941rem;--fs-7:1.6471rem;--fs-8:2.3529rem;--fs-9:3.2941rem;
   --r-xl:22px;
@@ -133,6 +134,8 @@ svg text{font-variant-numeric:tabular-nums;}
 .sec-label{font-size:var(--fs-1);font-weight:700;color:var(--text-faint);
   text-transform:uppercase;letter-spacing:0.08em;margin:22px 0 10px;}
 .sec-label:first-child{margin-top:0;}
+/* 눈에는 보이지 않고 화면 읽기(VoiceOver)에서만 읽히는 글자 */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 
 /* ══════════════════════════
    오늘 탭
@@ -181,6 +184,7 @@ svg text{font-variant-numeric:tabular-nums;}
   padding:14px 16px;box-shadow:var(--sh-sm);margin-bottom:10px;}
 .goal-row{display:flex;align-items:center;justify-content:space-between;
   font-size:var(--fs-2);font-weight:500;color:var(--text-dim);margin-bottom:7px;}
+.goal-row > span:last-child{flex:0 0 auto;margin-left:12px;white-space:nowrap;}   /* 오른쪽 숫자("16 / 12일")는 글자를 키워도 중간에서 끊기지 않고, 긴 왼쪽 글이 줄을 바꿔요 */
 .goal-pct{font-variant-numeric:tabular-nums;font-size:var(--fs-1);font-weight:700;color:var(--green-tx);}
 .goal-bar{height:7px;border-radius:var(--r-pill);background:var(--surface-2);overflow:hidden;}
 .goal-bar span{display:block;height:100%;border-radius:var(--r-pill);background:var(--green);}
@@ -276,17 +280,22 @@ svg text{font-variant-numeric:tabular-nums;}
 ══════════════════════════ */
 /* 월 요약 헤더 */
 .mon-sum{background:var(--surface-2);border-radius:var(--r-lg);padding:13px 15px;
-  margin:22px 0 10px;border:1px solid var(--border);}
+  margin:22px 0 10px;border:1px solid var(--border);scroll-margin-top:76px;}
+.mon-sum:focus{outline:none;}
+.mon-sum:focus-visible{outline:2px solid var(--green);outline-offset:2px;}
 .mon-sum:first-child{margin-top:0;}
 .mon-sum-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:5px;}
 .mon-sum-ttl{font-size:var(--fs-3);font-weight:800;letter-spacing:-0.02em;}
 .mon-sum-hr{font-size:var(--fs-1);font-variant-numeric:tabular-nums;font-weight:700;}
 .mon-sum-stats{font-size:var(--fs-1);color:var(--text-dim);font-variant-numeric:tabular-nums;}
 /* 주 구분 */
-.wk-sum{display:flex;align-items:center;gap:8px;min-height:44px;margin:8px 0 2px;cursor:pointer;}
-.wk-sum-lbl{font-size:var(--fs-1);font-weight:700;color:var(--text-faint);white-space:nowrap;}
-.wk-sum-line{flex:1;height:1px;background:var(--border);}
-.wk-sum-val{font-size:var(--fs-1);color:var(--text-faint);font-variant-numeric:tabular-nums;white-space:nowrap;}
+/* 글자를 크게 키우거나 화면이 좁으면 요약(val)이 다음 줄로 내려가요. ▸(caret)는 맨 오른쪽 위에 따로 붙여 두어서 혼자 다음 줄로 밀려나지 않고, 첫 줄(제목 줄, 높이 44px)의 가운데에 늘 있어요 */
+.wk-sum{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:44px;margin:8px 0 2px;padding-right:1.5rem;cursor:pointer;}
+.wk-sum-lbl{min-height:44px;line-height:44px;font-size:var(--fs-1);font-weight:700;color:var(--text-faint);white-space:nowrap;}
+.wk-sum-rng{font-weight:500;}
+.wk-sum-line{flex:1 1 16px;min-width:16px;height:1px;background:var(--border);}
+.wk-sum-val{font-size:var(--fs-1);color:var(--text-faint);font-variant-numeric:tabular-nums;}
+.wk-sum-caret{position:absolute;right:2px;top:0;height:44px;display:flex;align-items:center;color:var(--text-faint);font-size:var(--fs-1);}
 /* 기록 행 */
 .h-row{display:block;padding:11px 2px 9px;border-bottom:1px solid var(--border);cursor:pointer;
   transition:background .12s;}
@@ -296,17 +305,26 @@ svg text{font-variant-numeric:tabular-nums;}
 .h-row-date{flex-shrink:0;width:34px;text-align:center;}
 .h-row-day{font-size:var(--fs-3);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;}
 .h-row-wd{font-size:var(--fs-1);color:var(--text-faint);}
-.h-row-hero{flex:1;display:flex;align-items:baseline;gap:6px;min-width:0;}
+.h-row-hero{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-width:0;}
 .h-row-hr{font-size:var(--fs-5);font-weight:800;font-variant-numeric:tabular-nums;line-height:1;}
 .h-row-hrunit{font-size:var(--fs-1);color:var(--text-dim);font-weight:600;}
 .h-row-delta{font-size:var(--fs-1);font-weight:700;font-variant-numeric:tabular-nums;}
 .h-row-delta.down{color:var(--green-tx);}
 .h-row-delta.up{color:var(--red-tx);}
 .h-row-delta.same{color:var(--text-faint);}
+.h-row-delta.hr{color:var(--text-dim);}   /* 지난 운동과의 심박수 차이는 좋고 나쁨이 아니라서 중립(회색) */
 .h-row-side{flex-shrink:0;text-align:right;font-size:var(--fs-1);color:var(--text-dim);
   font-variant-numeric:tabular-nums;line-height:1.4;}
 .h-row-tag{display:inline-block;font-size:var(--fs-1);font-weight:700;padding:1px 6px;
   border-radius:var(--r-pill);background:var(--purple-l);color:var(--purple-tx);margin-left:4px;}
+.h-row-tag.int-low{background:var(--blue-l);color:var(--blue-tx);}
+.h-row-tag.int-mid{background:var(--amber-l);color:var(--amber-tx);}
+.h-row-tag.int-high{background:var(--red-l);color:var(--red-tx);}
+.h-run .h-row-side{white-space:nowrap;}
+.hint-row{display:block;width:100%;min-height:44px;margin:0 0 12px;padding:8px 12px;border:1px dashed var(--border);border-radius:var(--r-md);background:var(--surface-2);color:var(--text-dim);font-size:var(--fs-2);line-height:1.5;text-align:left;cursor:pointer;}
+#pl-history-jump{margin:-4px 0 14px;}
+#pl-history-jump:empty{display:none;}
+#scr-history.load-failed #pl-history-jump{display:none;}
 .h-row-sub{margin-left:46px;font-size:var(--fs-1);color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .h-row-bar{height:5px;border-radius:var(--r-pill);background:var(--surface-2);overflow:hidden;margin-left:46px;}
 .h-row-bar span{display:block;height:100%;border-radius:var(--r-pill);}
@@ -332,6 +350,8 @@ svg text{font-variant-numeric:tabular-nums;}
 .chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);
   padding:16px;box-shadow:var(--sh-sm);margin-bottom:10px;}
 .chart-lbl{font-size:var(--fs-1);font-weight:700;color:var(--text-faint);margin-bottom:12px;}
+/* 7칸(최근 7일·월간 달력)은 가로가 화면 폭에 묶여 있어서, 좁은 폰(320px)에서도 칸 폭이 홈의 이번 주 줄(약 37px)만큼 나오도록 줄·달력만 카드 안쪽 여백(좌우 6px)으로 넓힌다(글자는 다른 카드와 같은 위치) */
+.chart-card.cal-card .week-strip,.chart-card.cal-card .heat-grid{margin-left:-6px;margin-right:-6px;}
 /* 그래프(한 장에 한 단위): 세로축 숫자 · 그래프 · 처음/끝 날짜 */
 .ch{display:flex;align-items:stretch;margin-top:4px;}
 .ch-y{flex:0 0 2.5rem;position:relative;}
@@ -348,25 +368,58 @@ svg text{font-variant-numeric:tabular-nums;}
 .ch-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0 2.5rem;font-size:var(--fs-1);color:var(--text-dim);font-variant-numeric:tabular-nums;}
 .ch-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;}
 .ch-legend i.dash{width:16px;height:0;border-radius:0;border-top:2px dashed currentColor;vertical-align:3px;}
-.wbar-wrap{display:flex;align-items:flex-end;gap:5px;height:90px;margin-bottom:4px;}
-.wbar-col{flex:1;display:flex;flex-direction:column-reverse;border-radius:var(--r-xs);overflow:hidden;background:var(--surface-2);}
-.wbar-col span{width:100%;background:var(--green);}
-.wbar-labels{display:flex;gap:5px;margin-bottom:16px;}
-.wbar-labels span{flex:1;text-align:center;font-size:var(--fs-1);color:var(--text-faint);}
+/* 분석: 달 이동 줄(‹ 2025년 11월 ›) */
+.month-nav{display:flex;align-items:center;gap:8px;margin:-4px 0 14px;}
+.month-nav[hidden]{display:none;}
+.mn-ttl{flex:1;min-width:0;text-align:center;font-size:var(--fs-4);font-weight:800;}
+.mn-btn{flex:0 0 44px;width:44px;height:44px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.mn-btn[aria-disabled="true"]{opacity:.35;cursor:default;}
+.sum-unit{font-size:var(--fs-2);}
+.sum-cell-sub{font-size:var(--fs-1);color:var(--text-dim);margin-top:2px;line-height:1.4;}
+/* 최근 7일·달력 위의 한 줄 요약 */
+.wd-sum{font-size:var(--fs-2);font-weight:600;color:var(--text);line-height:1.5;margin-bottom:12px;}
+.chart-card .week-legend{margin:12px 0 0;}
+/* 날짜 칸 색의 뜻(요일 줄·달력 공통). 진하게 채움=목표 달성 · 연하게 채움+초록 테두리=목표 미만 · 보라=근력 · 점선=쉼 */
+.day-sw.done{background:var(--btn-bg);border-color:var(--btn-bg);}
+.day-sw.part{background:var(--green-l);border-color:var(--green);}
+.day-sw.str{background:var(--purple-l);border-color:var(--purple);}
+.day-sw.rest{background:transparent;border-style:dashed;border-color:var(--text-faint);}
+.day-sw.none{background:var(--surface-2);}
+/* 이번 달·지난달 비교 */
+.cmp-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;box-shadow:var(--sh-sm);margin-bottom:10px;}
+.cmp-note{font-size:var(--fs-1);color:var(--text-dim);line-height:1.5;margin-bottom:8px;}
+.cmp-table{width:100%;border-collapse:collapse;font-size:var(--fs-2);font-variant-numeric:tabular-nums;margin-bottom:8px;}
+.cmp-table th,.cmp-table td{padding:7px 4px;text-align:right;font-weight:700;border-bottom:1px solid var(--border);}
+.cmp-table thead th{font-size:var(--fs-1);color:var(--text-faint);}
+.cmp-table tbody th{text-align:left;font-weight:500;color:var(--text-dim);}
+.cmp-table tbody tr:last-child th,.cmp-table tbody tr:last-child td{border-bottom:none;}
+.cmp-line{font-size:var(--fs-2);color:var(--text);line-height:1.6;margin-top:4px;}
+.coach-line + .coach-line{margin-top:10px;}
+/* 그래프 더 보기(접힘) */
+.more-stats{margin:22px 0 10px;border:1px solid var(--border);border-radius:var(--r-md);padding:0 12px;}
+.more-stats[open]{padding-bottom:6px;}
+.more-stats > summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;font-size:var(--fs-2);font-weight:700;color:var(--text);cursor:pointer;}
+.more-stats > summary::-webkit-details-marker{display:none;}
+.more-stats > summary::after{content:'▸';font-size:var(--fs-2);flex-shrink:0;}
+.more-stats[open] > summary::after{content:'▾';}
+.more-stats .more-hint{flex:1;text-align:right;font-size:var(--fs-1);font-weight:500;color:var(--text-faint);}
+.more-stats .sec-label:first-of-type{margin-top:4px;}
 .trow{margin-bottom:8px;}
 .trow-top{display:flex;justify-content:space-between;font-size:var(--fs-1);color:var(--text-dim);margin-bottom:3px;}
 .tbar{height:7px;border-radius:var(--r-pill);overflow:hidden;background:var(--surface-2);}
 .tbar span{display:block;height:100%;border-radius:var(--r-pill);background:var(--green);}
+/* 달력: 칸의 색 = 그날 하루 목표를 채웠는가(홈 화면의 이번 주 줄과 같은 규칙). 진하게 채움=달성, 연하게 채움+테두리=목표 미만 */
 .heat-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px;}
-.heat-legend{display:flex;align-items:center;gap:6px;font-size:var(--fs-1);color:var(--text-faint);}
-.heat-legend-box{width:10px;height:10px;border-radius:var(--r-xs);display:inline-block;}
+.heat-wd{text-align:center;font-size:var(--fs-1);color:var(--text-faint);padding-bottom:2px;}
 .heat-cell{aspect-ratio:1;border-radius:var(--r-sm);background:var(--surface-2);display:flex;
   align-items:center;justify-content:center;font-size:var(--fs-1);color:var(--text-faint);}
-/* 하루 운동량: 초록이 진할수록 많이 한 날(주황은 '강도 보통'이라서 쓰지 않아요). color-mix를 모르는 오래된 기기는 연한 초록 */
-.heat-cell.on,.heat-legend-box.on{background:var(--green-l);background:color-mix(in srgb,var(--green) calc(var(--a)*100%),var(--surface));}
-.heat-cell.on{color:var(--text);font-weight:600;cursor:pointer;}
-.heat-legend-box{background:var(--surface-2);}
-body.dark .heat-cell.on,body.dark .heat-legend-box.on{background:color-mix(in srgb,var(--green) calc(var(--a)*60%),var(--surface));}
+.heat-cell.blank{background:transparent;}
+.heat-cell.done,.heat-cell.part,.heat-cell.str,.heat-cell.rest{font-weight:700;cursor:pointer;}
+.heat-cell.done{background:var(--btn-bg);color:var(--btn-fg);}
+.heat-cell.part{background:var(--green-l);box-shadow:inset 0 0 0 1.5px var(--green);color:var(--green-d);}
+.heat-cell.str{background:var(--purple-l);box-shadow:inset 0 0 0 1.5px var(--purple);color:var(--purple-tx);}
+.heat-cell.rest{background:transparent;border:1.5px dashed var(--text-faint);color:var(--text-dim);}
+.heat-cell.today{outline:2px solid var(--text);outline-offset:1px;}
 .coach-feedback{background:linear-gradient(135deg,var(--card-green-a),var(--card-green-b));border:1px solid var(--card-green-bd);
   border-radius:var(--r-lg);padding:16px;margin-bottom:10px;}
 .coach-msg{font-size:var(--fs-2);color:var(--card-green-tx);line-height:1.6;font-weight:500;}
@@ -712,7 +765,7 @@ body.dark .heat-cell.on,body.dark .heat-legend-box.on{background:color-mix(in sr
       <div class="form-group"><label class="form-lbl" for="f-kcaltotal">총 칼로리</label><input class="form-input" type="number" id="f-kcaltotal" placeholder="예: 167"></div>
       <div class="calc-hint" id="pl-kcal-hint" style="margin-top:-8px;">칼로리를 비워 두면 심박수·나이·체중·성별로 추정해서 저장해요(추정 표시).</div>
       <div class="form-group">
-        <label class="form-lbl" for="f-rpe">체감 강도 (RPE) <span class="lbl-hint">(선택)</span></label>
+        <label class="form-lbl" for="f-rpe">체감 강도 <span class="lbl-hint">(1 쉬움 ~ 10 매우 힘듦 · 선택)</span></label>
         <div class="rpe-wrap">
           <input type="range" min="1" max="10" value="5" id="f-rpe" oninput="plUpdateRpe()" aria-describedby="pl-rpe-val">
           <span class="rpe-num" id="pl-rpe-val">미입력</span>
@@ -744,7 +797,7 @@ body.dark .heat-cell.on,body.dark .heat-legend-box.on{background:color-mix(in sr
 
   <!-- 지난 기록 탭 -->
   <section class="screen" id="scr-history" aria-label="지난 기록">
-    <div style="font-size:var(--fs-5);font-weight:800;margin-bottom:16px;">지난 기록</div>
+    <div role="heading" aria-level="1" style="font-size:var(--fs-5);font-weight:800;margin-bottom:16px;">지난 기록</div>
     <div id="pl-history-filters">
       <select class="form-input" id="pl-history-type-filter" style="flex:1;" onchange="plSetHistoryTypeFilter(this.value)" aria-label="기록 종류">
         <option value="all">전체 종류</option>
@@ -760,42 +813,51 @@ body.dark .heat-cell.on,body.dark .heat-legend-box.on{background:color-mix(in sr
         <input type="checkbox" id="pl-history-month-only" onchange="plSetHistoryMonthOnly(this.checked)"> 이번 달만
       </label>
     </div>
+    <div id="pl-history-jump"></div>
     <div id="pl-history-list"></div>
   </section>
 
   <!-- 분석 탭 -->
+  <!-- 위에서부터: 요약 → 몸 변화(몸무게·허리) → 운동 기록(요일·달력) → 이번 달·지난달 비교 → 근력 → 코치 → 그래프 더 보기(접힘).
+       기록이 없어서 그릴 게 없는 칸은 제목까지 숨겨요. -->
   <section class="screen" id="scr-stats" aria-label="분석">
     <div id="pl-stats-loadfail"></div>
-    <div class="period-seg">
+    <h1 class="sr-only">분석</h1>
+    <div class="period-seg" role="group" aria-label="분석 기간">
       <button class="sel" data-period="week" aria-pressed="true" onclick="plSetPeriod('week')">최근 7일</button>
       <button data-period="month" aria-pressed="false" onclick="plSetPeriod('month')">이번 달</button>
     </div>
+    <div class="month-nav" id="pl-month-nav" role="group" aria-label="달 이동" hidden>
+      <button type="button" class="mn-btn" id="pl-mn-prev" aria-label="이전 달" onclick="plStatsMonthShift(-1)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><polyline points="15 5 8 12 15 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="mn-ttl" id="pl-mn-ttl" aria-live="polite"></div>
+      <button type="button" class="mn-btn" id="pl-mn-next" aria-label="다음 달" onclick="plStatsMonthShift(1)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><polyline points="9 5 16 12 9 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
     <div class="sum-grid" id="pl-summary-grid"></div>
     <div id="pl-monthly-challenge"></div>
-    <div id="pl-strength-stats"></div>
-    <div class="sec-label">코치의 피드백</div>
-    <div id="pl-coach-feedback"></div>
-    <div id="pl-ai-coach-section">
-      <div class="sec-label">AI 코칭 <span style="font-size:var(--fs-1);color:var(--text-faint);">베타</span></div>
-      <div id="pl-ai-coach"></div>
-    </div>
+    <div id="pl-stats-body-title"></div>
+    <div id="pl-weight-trend-chart"></div>
+    <div id="pl-waist-trend-chart"></div>
+    <div id="pl-rhr-trend-chart"></div>
+    <div id="pl-stats-chart-area"></div>
     <div id="pl-month-compare-section">
-      <div class="sec-label">이번 달 vs 지난달</div>
+      <div class="sec-label" role="heading" aria-level="2">이번 달 · 지난달 비교</div>
       <div id="pl-month-compare"></div>
     </div>
-    <div class="sec-label">심박수 추이 (최근 7회)</div>
-    <div id="pl-hr-trend-chart"></div>
-    <div class="sec-label">활동 칼로리 추이 (최근 7회)</div>
-    <div id="pl-kcal-trend-chart"></div>
-    <div class="sec-label">최근 8주 진행 추이 (점진적 과부하)</div>
-    <div id="pl-overload-chart"></div>
-    <div class="sec-label">몸무게 추이</div>
-    <div id="pl-weight-trend-chart"></div>
-    <div class="sec-label" id="pl-rhr-label" style="display:none;">안정시 심박수 추이</div>
-    <div id="pl-rhr-trend-chart"></div>
-    <div class="sec-label">허리둘레 추이</div>
-    <div id="pl-waist-trend-chart"></div>
-    <div id="pl-stats-chart-area"></div>
+    <div id="pl-strength-stats"></div>
+    <div id="pl-coach-section">
+      <div class="sec-label" role="heading" aria-level="2">코치의 피드백</div>
+      <div id="pl-coach-feedback"></div>
+    </div>
+    <div id="pl-ai-coach-section">
+      <div class="sec-label" role="heading" aria-level="2">AI 코칭 <span style="font-size:var(--fs-1);color:var(--text-faint);">베타</span></div>
+      <div id="pl-ai-coach"></div>
+    </div>
+    <details class="more-stats" id="pl-more-stats">
+      <summary>그래프 더 보기 <span class="more-hint">심박수 · 칼로리 · 8주 변화</span></summary>
+      <div id="pl-hr-trend-chart"></div>
+      <div id="pl-kcal-trend-chart"></div>
+      <div id="pl-overload-chart"></div>
+    </details>
   </section>
 
   <!-- 하단 탭 -->
@@ -828,7 +890,7 @@ body.dark .heat-cell.on,body.dark .heat-legend-box.on{background:color-mix(in sr
     <div class="form-group"><label class="form-lbl" for="s-age">나이 <span class="lbl-hint">(선택)</span></label><input class="form-input" type="number" id="s-age" placeholder="예: 35"></div>
     <div class="form-group"><label class="form-lbl" for="s-gender">성별 <span class="lbl-hint">(칼로리 추정용 · 선택)</span></label>
       <select class="form-input" id="s-gender"><option value="">선택 안 함</option><option value="M">남성</option><option value="F">여성</option></select></div>
-    <div class="calc-hint" style="margin-bottom:10px;">나이를 입력하면 이론적 최대심박수(220-나이)를 참고로 보여드려요.</div>
+    <div class="calc-hint" style="margin-bottom:10px;">나이를 입력하면 이론적 최대심박수(220-나이)를 참고로 보여 드리고, 평균 심박수로 운동 강도(낮음·보통·높음)도 색으로 알려 드려요.</div>
     <div class="sec-label">목표</div>
     <div class="form-row">
       <div><label class="form-lbl" for="s-daily-min">일일 목표 (분)</label><input class="form-input" type="number" id="s-daily-min" step="5"></div>
@@ -839,6 +901,7 @@ body.dark .heat-cell.on,body.dark .heat-legend-box.on{background:color-mix(in sr
       <div><label class="form-lbl" for="s-monthly-min">월간 운동 시간 (분)</label><input class="form-input" type="number" id="s-monthly-min" step="30"></div>
     </div>
     <div class="form-group"><label class="form-lbl" for="s-strength-weekly">주간 근력 목표 (회) <span class="lbl-hint">(후프와 따로 세어요)</span></label><input class="form-input" type="number" id="s-strength-weekly" step="1" min="1" max="14"></div>
+    <div class="calc-hint" style="margin-bottom:10px;">목표를 일찍 채우게 되면 여기서 숫자를 올려 보세요. 저장하면 분석 화면에 바로 반영돼요.</div>
     <div class="sec-label">AI 코칭</div>
     <div class="form-group"><label class="form-lbl" for="s-api-key">Claude API 키 <span class="lbl-hint">(선택)</span></label><input class="form-input" type="password" id="s-api-key" placeholder="sk-ant-..." autocomplete="off" autocapitalize="off" spellcheck="false"></div>
     <div class="calc-hint" style="margin-bottom:0;">등록하면 분석 탭에 'AI 코칭' 섹션이 나타나요. 키는 이 기기의 브라우저에만 저장돼요.</div>
@@ -977,6 +1040,7 @@ function plToday(){ return plToISO(new Date()); }
 function plDaysAgo(n){ const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-n); return d; }
 function plUid(){ return 'w_'+Date.now()+'_'+Math.random().toString(36).slice(2,8); }
 function plAvg(arr){ return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0; }
+function plHasNum(v){ return typeof v==='number' && isFinite(v); }
 
 async function plSeedWeek(){
   const memos = ['컨디션 좋았음', '', '', '다리가 조금 무거웠음', '허리가 조금 뻐근했음', '', '가볍게 마무리'];
@@ -2367,8 +2431,8 @@ function plRingSVG(w, size){
   let frac = 1;
   let color = 'var(--green)';   // 심박수가 없으면 '목표 대비 운동 시간'이라서 앱의 대표색(초록)
   if(w.avgHr && w.maxHr && w.maxHr>0){
-    frac = Math.min(1, Math.max(0.08, w.avgHr/w.maxHr));
-    color = frac>0.85 ? 'var(--int-high)' : (frac>0.6 ? 'var(--int-mid)' : 'var(--int-low)');
+    frac = Math.min(1, Math.max(0.08, w.avgHr/w.maxHr));       // 링의 길이: 그 운동의 최고 심박수 대비 평균
+    color = plIntensityInfo(w).color;                           // 링의 색: 지난 기록 목록·'강도 ○○' 글자와 같은 기준(나이로 계산). 나이가 없으면 회색
   } else if(!w.avgHr && w.duration>0 && PL_SETTINGS.dailyGoal>0){
     frac = Math.min(1, Math.max(0.05, w.duration/PL_SETTINGS.dailyGoal));
   }
@@ -2438,22 +2502,25 @@ function plLatestWorkout(){
   return sorted[0];
 }
 
-// 같은 종류의 운동끼리만 평균 심박수 범위를 비교해요 (종류마다 심박수 수준이 달라서 섞으면 강도가 왜곡돼요)
-function plHrRangeFor(type){
-  const hrs = PL_WORKOUTS.filter(function(w){ return w.type===type && w.avgHr!=null; }).map(function(w){ return w.avgHr; });
-  if(hrs.length < 2) return null;
-  const mn = Math.min.apply(null, hrs), mx = Math.max.apply(null, hrs);
-  return { mn: mn, mx: mx, range: (mx - mn) || 1 };
+// ── 운동 강도(평균 심박수 기준) ───────────────────────────────────────────
+// 설정에 나이가 있으면 '추정 최대심박수(220-나이)'에 대한 평균 심박수의 비율로 정해요.
+// 구분은 미국스포츠의학회(ACSM) 10판의 %최대심박수 기준을 따랐어요: 64% 미만 낮음 · 64~76% 보통 · 77% 이상 높음.
+// 기준이 고정이라 기록이 늘어도 지난 기록의 색이 바뀌지 않고, 운동 종류(후프·자전거…)와 상관없이 같은 잣대예요.
+// 나이나 심박수가 없으면 강도를 짐작하지 않고 '모름(회색)'으로 둬요.
+// (예전에는 '내 기록 중 가장 낮은~높은 값을 3등분'해서, 기록이 2개뿐이면 무조건 낮음/높음이 되고 새 기록이 생기면 지난 색이 바뀌었어요.)
+const PL_INT_MID = 0.64, PL_INT_HIGH = 0.77;
+function plHrMaxEst(){
+  const a = PL_SETTINGS.age;
+  return (plHasNum(a) && a>=5 && a<=120) ? 220-a : null;
 }
-
+// 돌려주는 값: { key:'low'|'mid'|'high'|'none', label:'강도 낮음'…(모르면 ''), color:'var(--int-…)', pct:최대심박수 대비 비율(모르면 null) }
 function plIntensityInfo(w){
-  if(w.avgHr == null) return { label:'', emoji:'🌿', color:'var(--int-none)', frac:0.5 };
-  const r = plHrRangeFor(w.type);
-  if(!r) return { label:'', emoji:'💪', color:'var(--int-none)', frac:0.6 };
-  const pos = (w.avgHr - r.mn) / r.range;
-  if(pos > 0.66) return { label:'강도 높음', emoji:'🔥', color:'var(--int-high)', frac:0.9 };
-  if(pos > 0.33) return { label:'강도 보통', emoji:'💪', color:'var(--int-mid)', frac:0.65 };
-  return { label:'강도 낮음', emoji:'🌿', color:'var(--int-low)', frac:0.4 };
+  const mx = plHrMaxEst();
+  if(!w || !plHasNum(w.avgHr) || !(w.avgHr>0) || !mx) return { key:'none', label:'', color:'var(--int-none)', pct:null };
+  const pct = w.avgHr/mx;
+  if(pct >= PL_INT_HIGH) return { key:'high', label:'강도 높음', color:'var(--int-high)', pct:pct };
+  if(pct >= PL_INT_MID) return { key:'mid', label:'강도 보통', color:'var(--int-mid)', pct:pct };
+  return { key:'low', label:'강도 낮음', color:'var(--int-low)', pct:pct };
 }
 
 function plIntensityLabel(w){ return plIntensityInfo(w).label; }
@@ -3150,15 +3217,23 @@ function plDeltaSpan(diff, digits){
 }
 
 // '처음 70.0 → 지금 68.5kg (▼1.5kg) · 30일 ▼1.2kg · 90일 ▼3.0kg'
+// 보이는 글자(▼ → ·)는 그대로 두고, 화면 읽기(VoiceOver)에는 기호 대신 '1.5킬로그램 줄었어요'처럼 말로 읽히게 해요.
 function plBodyChangeText(series, key, unit, digits){
   if(series.length<2) return '';
   const first = series[0], last = series[series.length-1];
-  const parts = ['처음 '+first[key].toFixed(digits)+' → 지금 '+last[key].toFixed(digits)+unit+' ('+plSignedText(last[key]-first[key], digits, unit)+')'];
+  const us = ({ kg:'킬로그램', cm:'센티미터' })[unit] || unit;
+  const say = function(diff){
+    const a = Math.abs(diff);
+    return a < Math.pow(10,-digits)/2 ? '변화가 없어요' : a.toFixed(digits)+us+' '+(diff<0 ? '줄었어요' : '늘었어요');
+  };
+  const part = function(vis, spoken){ return '<span class="nb"><span aria-hidden="true">'+vis+'</span><span class="sr-only">'+spoken+'</span></span>'; };
+  const parts = [part('처음 '+first[key].toFixed(digits)+' → 지금 '+last[key].toFixed(digits)+unit+' ('+plSignedText(last[key]-first[key], digits, unit)+')',
+    '처음 '+first[key].toFixed(digits)+'에서 지금 '+last[key].toFixed(digits)+us+'. 처음보다 '+say(last[key]-first[key])+'.')];
   const c30 = plBodyChange(series, key, 30, 7);
-  if(c30) parts.push('30일 '+plSignedText(c30.diff, digits, unit));
+  if(c30) parts.push(part('30일 '+plSignedText(c30.diff, digits, unit), '30일 전과 비교하면 '+say(c30.diff)+'.'));
   const c90 = plBodyChange(series, key, 90, 14);
-  if(c90) parts.push('90일 '+plSignedText(c90.diff, digits, unit));
-  return parts.map(function(x){ return '<span class="nb">'+x+'</span>'; }).join(' · ');
+  if(c90) parts.push(part('90일 '+plSignedText(c90.diff, digits, unit), '90일 전과 비교하면 '+say(c90.diff)+'.'));
+  return parts.join('<span aria-hidden="true"> · </span>');
 }
 
 function plBodyCol(label, series, key, unit, digits){
@@ -3982,8 +4057,47 @@ async function plBiUndo(){
   }
 }
 
+// 날짜를 말로: '11월 28일 토요일'(올해가 아니면 연도를 앞에). 화면 읽기(VoiceOver)용 이름에 써요.
+function plDateSpeak(iso){
+  const d = plFromISO(iso);
+  if(isNaN(d.getTime())) return String(iso);
+  const y = d.getFullYear();
+  return (y!==new Date().getFullYear() ? y+'년 ' : '')+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+PL_WD[d.getDay()]+'요일';
+}
+function plDayDiff(a, b){ return Math.round((plFromISO(a) - plFromISO(b)) / 86400000); }
+
+// 심박수 변화 표시: ▲▼ 숫자는 좋고 나쁨을 뜻하지 않아서 중립 색(회색)이고, 화면 읽기에는 말로 풀어서 읽혀요.
+function plHrDeltaHTML(diff, base){
+  const a = Math.abs(diff);
+  return '<span class="h-row-delta hr"><span aria-hidden="true">'+(diff<0 ? '▼' : '▲')+a+'</span><span class="sr-only">'+base+' '+a+' '+(diff<0 ? '낮음' : '높음')+'</span></span>';
+}
+
+// 같은 값이 이어지는 '시간만 적은 간편 기록'을 한 줄로 묶어요(후프를 매일 같은 시간 한 사람은 같은 줄이 7번 반복돼서 읽기 힘들었어요).
+// 조건: 그날 기록이 그것 하나뿐인 날이 3일 이상 연달아 있고, 종류·시간·후프 정보가 모두 같을 때. items는 날짜 내림차순.
+function plSplitRuns(items){
+  const perDay = {};
+  items.forEach(function(w){ perDay[w.date] = (perDay[w.date]||0)+1; });
+  const plain = function(w){ return plIsAero(w) && w.quick===true && perDay[w.date]===1 && !w.memo; };
+  const sig = function(w){ return [w.type, w.duration, w.hoopKg, w.hoopCm, w.hoopDir].join('|'); };
+  const out = [];
+  let i = 0;
+  while(i < items.length){
+    const w = items[i];
+    if(plain(w)){
+      let j = i;
+      while(j+1 < items.length && plain(items[j+1]) && sig(items[j+1])===sig(w) && plDayDiff(items[j].date, items[j+1].date)===1) j++;
+      if(j-i+1 >= 3){ out.push({ run: items.slice(i, j+1) }); i = j+1; continue; }
+    }
+    out.push({ w: w });
+    i++;
+  }
+  return out;
+}
+
 function plRenderHistory(){
   const wrap = document.getElementById('pl-history-list');
+  const jump = document.getElementById('pl-history-jump');
+  if(jump) jump.innerHTML = '';
   if(plMarkLoadFailed('scr-history')){ wrap.innerHTML = plLoadFailCardHTML(); return; }
   if(PL_ALL.length===0){
     wrap.innerHTML = '<div class="empty"><div class="empty-emoji" aria-hidden="true">📓</div>'+
@@ -4008,24 +4122,17 @@ function plRenderHistory(){
     if(typeCount[t] > maxCnt){ maxCnt = typeCount[t]; mainType = t; }
   });
 
-  // 본인 심박수 범위 (강도 상대평가용). 같은 종류의 운동끼리만 비교하고, 필터와 무관하게 전체 기록 기준으로 계산
-  const rangeCache = {};
-  const posOf = function(w){
-    if(w.avgHr==null) return null;
-    if(!(w.type in rangeCache)) rangeCache[w.type] = plHrRangeFor(w.type);
-    const r = rangeCache[w.type];
-    return r ? (w.avgHr - r.mn) / r.range : null;
-  };
-
-  // 시간순(오름차순)으로 직전 회차 심박수 매핑 (유산소 전체 기록 기준 - 필터와 무관하게 실제 직전 운동과 비교)
+  // 같은 종류의 직전 기록과 평균 심박수 비교(유산소 전체 기록 기준 - 필터와 무관하게 실제 직전 운동과 비교).
+  // 종류가 다르면(자전거 ↔ 후프) 심박수 수준이 달라서 비교하지 않아요.
   const asc = PL_WORKOUTS.slice().sort(function(a,b){
     return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
   });
-  const prevHrMap = {};
-  let lastHr = null;
+  const prevHrMap = {}, lastHrByType = {};
   asc.forEach(function(w){
-    if(lastHr != null) prevHrMap[w.id] = lastHr;
-    if(w.avgHr != null) lastHr = w.avgHr;
+    if(plHasNum(w.avgHr) && w.avgHr>0){
+      if(lastHrByType[w.type] != null) prevHrMap[w.id] = lastHrByType[w.type];
+      lastHrByType[w.type] = w.avgHr;
+    }
   });
 
   // 월별 그룹핑 (필터된 목록 기준)
@@ -4043,61 +4150,91 @@ function plRenderHistory(){
     const aero = items.filter(plIsAero);
     const dur = aero.reduce(function(a,w){ return a+w.duration; },0);
     const hrs = aero.map(function(w){ return w.avgHr; }).filter(function(v){ return v!=null; });
+    const cnt = {};
+    aero.forEach(function(w){ cnt[w.type] = (cnt[w.type]||0)+1; });
+    let mt = null, mc = 0;
+    Object.keys(cnt).forEach(function(t){ if(cnt[t]>mc){ mc = cnt[t]; mt = t; } });
+    const hrMain = aero.filter(function(w){ return w.type===mt && w.avgHr!=null; }).map(function(w){ return w.avgHr; });
+    // 심박수를 적은 기록이 한 종류뿐이면 그 종류 이름(여러 종류가 섞였으면 null) - 달끼리 '같은 운동'을 비교할 수 있는지 가려요
+    const hrTypes = {};
+    aero.forEach(function(w){ if(w.avgHr!=null) hrTypes[w.type] = 1; });
+    const hrTypeKeys = Object.keys(hrTypes);
     return {
       count: aero.length, dur: dur, avgHr: hrs.length ? plAvg(hrs) : null,
+      hrType: hrTypeKeys.length===1 ? hrTypeKeys[0] : null,
+      mainType: mt, avgHrMain: hrMain.length ? plAvg(hrMain) : null,
       str: items.filter(function(w){ return w.type===PL_STRENGTH_T; }).length,
       rest: items.filter(function(w){ return w.type===PL_REST_T; }).length
     };
   }
-  // '12회 · 360분' 같은 요약 문구 (유산소 + 근력 + 쉼)
+  // '12회 · 360분' 같은 요약 문구 (유산소 + 근력 + 쉼).
+  // 글자를 크게 키워 줄이 바뀌어도 '쉼 / 1일'처럼 낱말 중간에서 끊기거나 줄 맨 앞에 '·'만 남지 않게, 덩어리마다 줄바꿈을 막고 점(·)은 앞 덩어리 뒤에 붙여요.
   function summaryText(st, withAvg){
     const parts = [];
-    if(st.count) parts.push(st.count+'회 · '+st.dur.toFixed(0)+'분'+(withAvg ? ' · 회당 '+(st.dur/st.count).toFixed(0)+'분' : ''));
+    if(st.count){
+      parts.push(st.count+'회 · '+st.dur.toFixed(0)+'분');
+      if(withAvg) parts.push('회당 '+(st.dur/st.count).toFixed(0)+'분');
+    }
     if(st.str) parts.push('💪 근력 '+st.str+'회');
     if(st.rest) parts.push('😴 쉼 '+st.rest+'일');
-    return parts.join(' · ') || '기록 없음';
+    if(!parts.length) return '기록 없음';
+    return parts.map(function(p, i){ return '<span class="nb">'+p+(i<parts.length-1 ? ' ·' : '')+'</span>'; }).join(' ');
+  }
+  function summarySpeak(st){
+    const parts = [];
+    if(st.count) parts.push('운동 '+st.count+'회 '+st.dur.toFixed(0)+'분');
+    if(st.str) parts.push('근력 '+st.str+'회');
+    if(st.rest) parts.push('쉬는 날 '+st.rest+'일');
+    return parts.join(', ') || '기록 없음';
+  }
+  const dateBlock = function(w){
+    const d = plFromISO(w.date);
+    return '<div class="h-row-date" aria-hidden="true">'+
+        '<div class="h-row-day">'+d.getDate()+'</div>'+
+        '<div class="h-row-wd">'+wdLabels[d.getDay()]+'</div>'+
+      '</div>';
+  };
+
+  // 나이를 넣지 않으면 운동 강도를 알 수 없어요(회색). 심박수 기록이 있는데 나이가 없을 때만 한 줄로 알려 줘요.
+  let html = '';
+  if(!plHrMaxEst() && filtered.some(function(w){ return plIsAero(w) && plHasNum(w.avgHr) && w.avgHr>0; })){
+    html += '<button type="button" class="hint-row" onclick="plOpenSettings()">설정에서 나이를 입력하면 운동 강도(낮음·보통·높음)를 색으로 알려 드려요 ›</button>';
   }
 
-  let html = '';
+  const recentCut = plToISO(plDaysAgo(6));
   monthOrder.forEach(function(key, mi){
     const mo = months[key];
     const st = monthStats(mo.items);
-    // 지난달 대비 평균심박수
+    // 앞선 달과 평균 심박수 비교: 두 달 모두 심박수를 적은 운동이 같은 한 종류뿐일 때만, 3bpm 이상 차이 날 때만(중립 색).
+    // 차이는 화면에 보이는 두 숫자(반올림한 값)끼리 빼서, 눈으로 계산한 값과 어긋나지 않게 해요. 바로 앞 달(달력 기준)과만 비교해요.
     let hrDelta = '';
-    if(mi+1 < monthOrder.length && st.avgHr != null){
-      const prevSt = monthStats(months[monthOrder[mi+1]].items);
-      if(prevSt.avgHr != null){
-        const diff = Math.round(st.avgHr - prevSt.avgHr);
-        if(diff !== 0){
-          const cls = diff < 0 ? 'down' : 'up';
-          hrDelta = ' <span class="h-row-delta '+cls+'">'+(diff<0?'▼':'▲')+Math.abs(diff)+'</span>';
-        }
+    if(mi+1 < monthOrder.length && st.avgHr != null && st.hrType){
+      const prevMo = months[monthOrder[mi+1]];
+      const prevSt = monthStats(prevMo.items);
+      if(prevMo.y*12+prevMo.m === mo.y*12+mo.m-1 && prevSt.avgHr != null && prevSt.hrType===st.hrType){
+        const diff = Math.round(st.avgHr) - Math.round(prevSt.avgHr);
+        if(Math.abs(diff) >= 3) hrDelta = ' '+plHrDeltaHTML(diff, '앞선 달보다');
       }
     }
-    // 이번 달 강도별(색깔별) 통계 (유산소 기록만)
-    // (심박수가 없어 강도를 모르는 기록은 '낮음'에 섞지 않고 회색으로 따로 세요)
-    let csLow=0, csMid=0, csHigh=0, csNone=0;
+    // 이번 달 강도별 기록 수 (유산소 기록만). 강도를 모르는 기록(심박수 또는 나이 없음)은 회색으로 따로 세요.
     const aeroItems = mo.items.filter(plIsAero);
-    aeroItems.forEach(function(w){
-      const pos = posOf(w);
-      if(pos==null){ csNone++; return; }
-      if(pos>0.66) csHigh++; else if(pos>0.33) csMid++; else csLow++;
-    });
-    const csTotal = (csLow+csMid+csHigh+csNone) || 1;
+    const cs = { low:0, mid:0, high:0, none:0 };
+    aeroItems.forEach(function(w){ cs[plIntensityInfo(w).key]++; });
+    const csTotal = aeroItems.length || 1;
     const csSeg = function(n, c){ return n ? '<span style="width:'+(n/csTotal*100)+'%;background:'+c+';"></span>' : ''; };
-    const csLeg = function(n, c, t){ return '<span><i class="dot" style="background:'+c+'"></i>'+t+' '+n+'</span>'; };
-    const csBar = aeroItems.length ? ('<div class="int-bar">'+
-      csSeg(csLow,'var(--int-low)')+csSeg(csMid,'var(--int-mid)')+csSeg(csHigh,'var(--int-high)')+csSeg(csNone,'var(--int-none)')+
+    const csLeg = function(n, c, t){ return n ? '<span><i class="dot" style="background:'+c+'"></i>'+t+' '+n+'회</span>' : ''; };
+    // 강도를 아는 기록이 하나도 없으면 막대·범례는 통째로 숨겨요(회색 한 줄만 길게 나오는 것보다 낫고, 0을 나열하지도 않아요)
+    const csBar = (cs.low+cs.mid+cs.high) ? ('<div class="int-bar" aria-hidden="true">'+
+      csSeg(cs.low,'var(--int-low)')+csSeg(cs.mid,'var(--int-mid)')+csSeg(cs.high,'var(--int-high)')+csSeg(cs.none,'var(--int-none)')+
       '</div>'+
       '<div class="int-legend"><b>강도</b>'+
-        csLeg(csLow,'var(--int-low)','낮음')+csLeg(csMid,'var(--int-mid)','보통')+csLeg(csHigh,'var(--int-high)','높음')+
-        (csNone ? csLeg(csNone,'var(--int-none)','심박수 없음') : '')+
+        csLeg(cs.low,'var(--int-low)','낮음')+csLeg(cs.mid,'var(--int-mid)','보통')+csLeg(cs.high,'var(--int-high)','높음')+csLeg(cs.none,'var(--int-none)','모름')+
       '</div>') : '';
 
-    html += '<div class="mon-sum">'+
+    html += '<div class="mon-sum" id="hmon-'+key+'" tabindex="-1">'+
       '<div class="mon-sum-top">'+
-        '<span class="mon-sum-ttl">'+mo.y+'년 '+(mo.m+1)+'월</span>'+
-        '<span class="mon-sum-hr">'+(st.avgHr!=null?Math.round(st.avgHr)+' bpm':'-')+hrDelta+'</span>'+
+        '<span class="mon-sum-ttl" role="heading" aria-level="2">'+mo.y+'년 '+(mo.m+1)+'월</span>'+
+        (st.avgHr!=null ? '<span class="mon-sum-hr"><span class="sr-only">평균 심박수 </span>'+Math.round(st.avgHr)+' bpm'+hrDelta+'</span>' : '')+
       '</div>'+
       '<div class="mon-sum-stats">'+summaryText(st, true)+'</div>'+
       csBar+
@@ -4106,12 +4243,72 @@ function plRenderHistory(){
     // 막대 기준값: 그 달 최대 운동시간
     const maxDur = Math.max.apply(null, aeroItems.map(function(w){ return w.duration; }).concat([1]));
 
-    // 주차별 그룹핑
+    // 기록 한 줄: 화면 읽기에는 '11월 28일 토요일, 훌라후프 30분, 평균 심박수 124, 강도 보통…' 같은 문장으로 읽혀요
+    function rowHTML(w){
+      // 쉬는 날
+      if(w.type===PL_REST_T){
+        return '<div class="h-row" role="button" tabindex="0" aria-label="'+plEsc(plDateSpeak(w.date)+', 쉬는 날')+'" onclick="plOpenDetail(\''+w.id+'\')">'+
+          '<div class="h-row-top">'+dateBlock(w)+
+            '<div class="h-row-hero"><span class="h-row-hr" style="font-size:var(--fs-3);color:var(--text-dim);">😴 쉬는 날</span></div>'+
+          '</div></div>';
+      }
+      // 근력
+      if(w.type===PL_STRENGTH_T){
+        const exs = w.exercises || [];
+        const nSets = exs.reduce(function(a,e){ return a+((e.sets||[]).length); },0);
+        const summary = exs.map(function(e){ return plEsc(e.name)+' '+(e.sets||[]).join('·')+plUnitOf(e); }).join(' / ');
+        const say = plDateSpeak(w.date)+', 근력 운동, '+exs.length+'종목 '+nSets+'세트'+
+          (exs.length ? ', '+exs.map(function(e){ return e.name+' '+(e.sets||[]).join(', ')+plUnitOf(e); }).join(', ') : '');
+        return '<div class="h-row" role="button" tabindex="0" aria-label="'+plEsc(say)+'" onclick="plOpenDetail(\''+w.id+'\')">'+
+          '<div class="h-row-top">'+dateBlock(w)+
+            '<div class="h-row-hero"><span class="h-row-hr" style="font-size:var(--fs-4);">💪 근력</span><span class="h-row-tag">'+exs.length+'종목</span></div>'+
+            '<div class="h-row-side">'+nSets+'세트</div>'+
+          '</div>'+
+          '<div class="h-row-sub">'+summary+'</div>'+
+        '</div>';
+      }
+      // 유산소
+      const info = plIntensityInfo(w);
+      let deltaHtml = '', deltaSay = '';
+      if(w.avgHr != null && prevHrMap[w.id] != null){
+        const diff = Math.round(w.avgHr - prevHrMap[w.id]);
+        if(Math.abs(diff) >= 3){
+          deltaHtml = plHrDeltaHTML(diff, '직전 같은 종류 기록보다');
+          deltaSay = '직전 같은 종류 기록보다 '+Math.abs(diff)+' '+(diff<0 ? '낮음' : '높음');
+        }
+      }
+      const barPct = Math.max(4, (w.duration/maxDur*100));
+      const typeTag = (w.type !== mainType) ? '<span class="h-row-tag">'+plEsc(w.type)+'</span>' : '';
+      const intTag = info.key!=='none' ? '<span class="h-row-tag int-'+info.key+'">'+info.label+'</span>' : '';
+      const side = [];
+      if(w.avgHr!=null) side.push('❤️ '+Math.round(w.avgHr)+' bpm'+(deltaHtml ? ' '+deltaHtml : ''));
+      if(w.distance!=null) side.push(w.distance.toFixed(1)+'km');
+      if(w.hoopKg!=null) side.push('🌀 '+w.hoopKg+'kg');
+      const say = [plDateSpeak(w.date), w.type+' '+w.duration.toFixed(0)+'분'];
+      if(w.avgHr!=null) say.push('평균 심박수 '+Math.round(w.avgHr)+(info.label ? ', '+info.label : ''));
+      if(deltaSay) say.push(deltaSay);
+      if(w.distance!=null) say.push(w.distance.toFixed(1)+'킬로미터');
+      if(w.hoopKg!=null) say.push('후프 '+w.hoopKg+'킬로그램');
+      return '<div class="h-row" role="button" tabindex="0" aria-label="'+plEsc(say.join(', '))+'" onclick="plOpenDetail(\''+w.id+'\')">'+
+        '<div class="h-row-top">'+dateBlock(w)+
+          '<div class="h-row-hero">'+
+            '<span class="h-row-hr">'+w.duration.toFixed(0)+'</span><span class="h-row-hrunit">분</span>'+
+            typeTag+intTag+
+          '</div>'+
+          (side.length ? '<div class="h-row-side">'+side.join('<br>')+'</div>' : '')+
+        '</div>'+
+        '<div class="h-row-bar" aria-hidden="true"><span style="width:'+barPct+'%;background:'+info.color+'"></span></div>'+
+      '</div>';
+    }
+
+    // 주차별 그룹핑 (일요일 시작, 그 달 기준)
+    const firstWd = new Date(mo.y, mo.m, 1).getDay();
+    const dim = new Date(mo.y, mo.m+1, 0).getDate();
     const weeks = {};
     const weekOrder = [];
     mo.items.forEach(function(w){
       const d = plFromISO(w.date);
-      const wk = Math.ceil((d.getDate() + new Date(mo.y, mo.m, 1).getDay()) / 7);
+      const wk = Math.ceil((d.getDate() + firstWd) / 7);
       if(!weeks[wk]){ weeks[wk] = []; weekOrder.push(wk); }
       weeks[wk].push(w);
     });
@@ -4122,84 +4319,66 @@ function plRenderHistory(){
         return b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
       });
       const blockId = 'wk-block-'+key+'-'+wk;
-      const isOpen = (mi===0 && wi===0); // 가장 최근 달의 가장 최근 주차만 기본으로 펼쳐둠
-      html += '<div class="wk-sum" id="'+blockId.replace('wk-block-','wk-hdr-')+'" role="button" tabindex="0" aria-expanded="'+(isOpen?'true':'false')+'" onclick="plToggleWeek(\''+blockId+'\')">'+
-        '<span class="wk-sum-lbl">'+wk+'주차</span>'+
-        '<span class="wk-sum-line"></span>'+
-        '<span class="wk-sum-val">'+summaryText(monthStats(items), false)+'</span>'+
-        '<span id="'+blockId+'-caret" aria-hidden="true" style="margin-left:8px;color:var(--text-faint);font-size:var(--fs-1);">'+(isOpen?'▾':'▸')+'</span>'+
+      // 가장 최근 주 + 최근 7일 안에 기록이 있는 주는 펼쳐 둬요(달이 막 시작해도 첫 화면에 기록이 보이게)
+      const isOpen = (mi===0 && wi===0) || items.some(function(w){ return w.date>=recentCut; });
+      const d1 = Math.max(1, (wk-1)*7-firstWd+1), d2 = Math.min(dim, wk*7-firstWd);
+      const rng = (mo.m+1)+'월 '+(d1===d2 ? d1+'일' : d1+'일~'+d2+'일');
+      const rngSay = (mo.m+1)+'월 '+(d1===d2 ? d1+'일' : d1+'일부터 '+d2+'일까지');
+      const stw = monthStats(items);
+      html += '<div class="wk-sum" id="'+blockId.replace('wk-block-','wk-hdr-')+'" data-mon="'+key+'" role="button" tabindex="0" aria-expanded="'+(isOpen?'true':'false')+'" aria-label="'+plEsc(wk+'주차, '+rngSay+', '+summarySpeak(stw))+'" onclick="plToggleWeek(\''+blockId+'\')">'+
+        '<span class="wk-sum-lbl" aria-hidden="true">'+wk+'주차 <span class="wk-sum-rng">'+rng+'</span></span>'+
+        '<span class="wk-sum-line" aria-hidden="true"></span>'+
+        '<span class="wk-sum-val" aria-hidden="true">'+summaryText(stw, false)+'</span>'+
+        '<span class="wk-sum-caret" id="'+blockId+'-caret" aria-hidden="true">'+(isOpen?'▾':'▸')+'</span>'+
       '</div>';
       html += '<div id="'+blockId+'" style="display:'+(isOpen?'block':'none')+';">';
 
-      items.forEach(function(w){
-        const d = plFromISO(w.date);
-        const dateBlock = '<div class="h-row-date">'+
-            '<div class="h-row-day">'+d.getDate()+'</div>'+
-            '<div class="h-row-wd">'+wdLabels[d.getDay()]+'</div>'+
-          '</div>';
-
-        // 쉬는 날
-        if(w.type===PL_REST_T){
-          html += '<div class="h-row" role="button" tabindex="0" onclick="plOpenDetail(\''+w.id+'\')">'+
-            '<div class="h-row-top">'+dateBlock+
-              '<div class="h-row-hero"><span class="h-row-hr" style="font-size:var(--fs-3);color:var(--text-dim);">😴 쉬는 날</span></div>'+
-            '</div></div>';
-          return;
-        }
-        // 근력
-        if(w.type===PL_STRENGTH_T){
-          const exs = w.exercises || [];
-          const nSets = exs.reduce(function(a,e){ return a+((e.sets||[]).length); },0);
-          const summary = exs.map(function(e){ return plEsc(e.name)+' '+(e.sets||[]).join('·')+plUnitOf(e); }).join(' / ');
-          html += '<div class="h-row" role="button" tabindex="0" onclick="plOpenDetail(\''+w.id+'\')">'+
-            '<div class="h-row-top">'+dateBlock+
-              '<div class="h-row-hero"><span class="h-row-hr" style="font-size:var(--fs-4);">💪 근력</span><span class="h-row-tag">'+exs.length+'종목</span></div>'+
-              '<div class="h-row-side">'+nSets+'세트</div>'+
-            '</div>'+
-            '<div class="h-row-sub">'+summary+'</div>'+
-          '</div>';
-          return;
-        }
-
-        // 델타
-        let deltaHtml = '';
-        if(w.avgHr != null && prevHrMap[w.id] != null){
-          const diff = Math.round(w.avgHr - prevHrMap[w.id]);
-          if(diff === 0){
-            deltaHtml = '<span class="h-row-delta same">-</span>';
-          } else {
-            const cls = diff < 0 ? 'down' : 'up';
-            deltaHtml = '<span class="h-row-delta '+cls+'">'+(diff<0?'▼':'▲')+Math.abs(diff)+'</span>';
-          }
-        }
-        // 막대 색상: 내 심박수 범위 안에서의 상대 강도
-        let barColor = 'var(--int-none)';
-        const pos = posOf(w);
-        if(pos != null){
-          barColor = pos > 0.66 ? 'var(--int-high)' : (pos > 0.33 ? 'var(--int-mid)' : 'var(--int-low)');
-        }
-        const barPct = Math.max(4, (w.duration/maxDur*100));
-        const typeTag = (w.type !== mainType) ? '<span class="h-row-tag">'+plEsc(w.type)+'</span>' : '';
-
-        html += '<div class="h-row" role="button" tabindex="0" onclick="plOpenDetail(\''+w.id+'\')">'+
-          '<div class="h-row-top">'+dateBlock+
-            '<div class="h-row-hero">'+
-              '<span class="h-row-hr">'+w.duration.toFixed(0)+'</span><span class="h-row-hrunit">분</span>'+
-              typeTag+
-            '</div>'+
-            '<div class="h-row-side">'+
-              (w.avgHr!=null ? '❤️ '+Math.round(w.avgHr)+' bpm'+(deltaHtml ? ' '+deltaHtml : '') : '')+
-              (w.distance!=null ? '<br>'+w.distance.toFixed(1)+'km' : '')+
-              (w.hoopKg!=null ? '<br>🌀 '+w.hoopKg+'kg' : '')+
-            '</div>'+
+      plSplitRuns(items).forEach(function(en, ei){
+        if(!en.run){ html += rowHTML(en.w); return; }
+        // 같은 기록이 며칠 이어짐: 한 줄로 묶고, 누르면 하루씩 펼쳐져요
+        const runId = blockId+'-run'+ei;
+        const newest = en.run[0], oldest = en.run[en.run.length-1];
+        const n = en.run.length;
+        const sumMin = en.run.reduce(function(a,w){ return a+w.duration; },0);
+        const dd1 = plFromISO(oldest.date).getDate(), dd2 = plFromISO(newest.date).getDate();
+        const typeTag = (newest.type !== mainType) ? '<span class="h-row-tag">'+plEsc(newest.type)+'</span>' : '';
+        const say = (mo.m+1)+'월 '+dd1+'일부터 '+dd2+'일까지 '+n+'일 연속, '+newest.type+' '+newest.duration.toFixed(0)+'분씩, 합계 '+sumMin.toFixed(0)+'분'+
+          (newest.hoopKg!=null ? ', 후프 '+newest.hoopKg+'킬로그램' : '')+'. 누르면 하루씩 보여요';
+        html += '<div class="h-row h-run" id="'+runId+'-hdr" role="button" tabindex="0" aria-expanded="false" aria-label="'+plEsc(say)+'" onclick="plToggleRun(\''+runId+'\')">'+
+          '<div class="h-row-top">'+dateBlock(newest)+
+            '<div class="h-row-hero"><span class="h-row-hr">'+newest.duration.toFixed(0)+'</span><span class="h-row-hrunit">분씩</span><span class="h-row-tag">'+n+'일 연속</span>'+typeTag+'</div>'+
+            '<div class="h-row-side">합계 '+sumMin.toFixed(0)+'분 <span id="'+runId+'-caret" aria-hidden="true">▸</span></div>'+
           '</div>'+
-          '<div class="h-row-bar"><span style="width:'+barPct+'%;background:'+barColor+'"></span></div>'+
+          '<div class="h-row-sub">'+(mo.m+1)+'월 '+dd1+'일~'+dd2+'일'+(newest.hoopKg!=null ? ' · 🌀 '+newest.hoopKg+'kg' : '')+'</div>'+
         '</div>';
+        html += '<div id="'+runId+'" style="display:none;">'+en.run.map(rowHTML).join('')+'</div>';
       });
       html += '</div>';
     });
   });
   wrap.innerHTML = html;
+
+  // 월이 둘 이상이면 '월로 바로 가기'
+  if(jump && monthOrder.length>=2){
+    jump.innerHTML = '<label class="sr-only" for="pl-history-month-jump">월로 바로 가기</label>'+
+      '<select class="form-input" id="pl-history-month-jump" onchange="plJumpHistoryMonth(this.value)">'+
+      '<option value="">월로 바로 가기</option>'+
+      monthOrder.map(function(k){ const mo = months[k]; return '<option value="'+k+'">'+mo.y+'년 '+(mo.m+1)+'월 ('+monthStats(mo.items).count+'회)</option>'; }).join('')+
+      '</select>';
+  }
+}
+
+// 고른 달의 맨 위로 이동해요(그 달의 가장 최근 주가 접혀 있으면 펼쳐요)
+function plJumpHistoryMonth(key){
+  const sel = document.getElementById('pl-history-month-jump');
+  if(sel) sel.value = '';
+  if(!key) return;
+  const el = document.getElementById('hmon-'+key);
+  if(!el) return;
+  const hdr = document.querySelector('.wk-sum[data-mon="'+key+'"]');
+  if(hdr && hdr.getAttribute('aria-expanded')==='false') hdr.click();
+  if(el.scrollIntoView) el.scrollIntoView({ block:'start' });
+  try{ el.focus({ preventScroll:true }); }catch(e){}
 }
 
 function plToggleWeek(blockId){
@@ -4210,6 +4389,18 @@ function plToggleWeek(blockId){
   block.style.display = isOpen ? 'none' : 'block';
   if(caret) caret.textContent = isOpen ? '▸' : '▾';
   const hdr = document.getElementById(blockId.replace('wk-block-','wk-hdr-'));
+  if(hdr) hdr.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+}
+
+// 같은 기록이 며칠 이어져 한 줄로 묶인 곳을 펼치고 접어요
+function plToggleRun(id){
+  const block = document.getElementById(id);
+  const caret = document.getElementById(id+'-caret');
+  const hdr = document.getElementById(id+'-hdr');
+  if(!block) return;
+  const isOpen = block.style.display !== 'none';
+  block.style.display = isOpen ? 'none' : 'block';
+  if(caret) caret.textContent = isOpen ? '▸' : '▾';
   if(hdr) hdr.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
 }
 
@@ -4273,6 +4464,7 @@ function plOpenDetail(id){
   box.innerHTML =
     '<div class="detail-ring-wrap">'+ring+'<div class="detail-ring-center">'+center+'</div></div>'+
     '<div style="text-align:center;font-variant-numeric:tabular-nums;font-size:var(--fs-1);color:var(--text-dim);margin-bottom:14px;">'+plEsc(plDateKo(w.date))+' · '+plEsc(w.type)+(w.startTime&&w.endTime?' · '+w.startTime.slice(0,5)+' ~ '+w.endTime.slice(0,5):'')+(plIntensityLabel(w)?' · '+plIntensityLabel(w):'')+(w.hadWarmup?' · 🧘 워밍업/쿨다운':'')+'</div>'+
+    (w.avgHr && !plHrMaxEst() ? '<div class="calc-hint" style="text-align:center;margin-bottom:12px;">설정에서 나이를 입력하면 운동 강도(낮음·보통·높음)를 알려 드려요.</div>' : '')+
     (w.quick ? '<div class="calc-hint" style="text-align:center;margin-bottom:12px;">시간만 기록한 간편 기록이에요. 시작·종료 시간이나 심박수를 알게 되면 아래 ‘수정하기’에서 보완할 수 있어요.</div>' : '')+
     '<div class="detail-grid">'+
     '<div class="detail-cell"><div class="detail-cell-lbl">최고 심박수</div><div class="detail-cell-val">'+(w.maxHr?Math.round(w.maxHr):'-')+'</div>'+
@@ -4348,8 +4540,13 @@ function plCloseDetail(){
   document.getElementById('pl-detail-overlay').classList.remove('open');
 }
 
+// ── 분석 탭 ──────────────────────────────────────────────────────────────
+// 월 보기에서 보고 있는 달: 0=이번 달, -1=지난달 … (맨 위 ‹ › 버튼으로 옮겨요)
+let plStatsMonthOffset = 0;
+
 function plSetPeriod(p){
   plCurrentPeriod = p;
+  if(p==='month') plStatsMonthOffset = 0;   // '이번 달'을 누르면 언제나 이번 달로 돌아와요
   document.querySelectorAll('.period-seg button').forEach(function(b){
     b.classList.toggle('sel', b.getAttribute('data-period')===p);
     b.setAttribute('aria-pressed', b.getAttribute('data-period')===p ? 'true' : 'false');
@@ -4357,120 +4554,196 @@ function plSetPeriod(p){
   plRenderStats();
 }
 
+// 보고 있는 달(y, m=0~11)과 이번 달인지 여부
+function plStatsMonth(){
+  const t = new Date();
+  const d = new Date(t.getFullYear(), t.getMonth()+plStatsMonthOffset, 1);
+  return { y:d.getFullYear(), m:d.getMonth(), cur:(plStatsMonthOffset===0) };
+}
+// ‹ 버튼으로 갈 수 있는 가장 오래된 달(가장 오래된 기록이 있는 달). 기록이 없으면 이번 달뿐이에요.
+function plStatsMonthMin(){
+  let first = null;
+  PL_ALL.forEach(function(w){ if(first===null || w.date<first) first = w.date; });
+  if(!first) return 0;
+  const f = plFromISO(first), t = new Date();
+  return Math.min(0, (f.getFullYear()-t.getFullYear())*12 + (f.getMonth()-t.getMonth()));
+}
+function plStatsMonthShift(delta){
+  const next = Math.max(plStatsMonthMin(), Math.min(0, plStatsMonthOffset+delta));
+  if(next===plStatsMonthOffset) return;
+  plStatsMonthOffset = next;
+  plRenderStats();
+}
+// '12월'(올해가 아니면 '2025년 12월'). off=이번 달에서 몇 달 떨어졌는지
+function plMonthName(off){
+  const t = new Date(), d = new Date(t.getFullYear(), t.getMonth()+off, 1);
+  return (d.getFullYear()!==t.getFullYear() ? d.getFullYear()+'년 ' : '')+(d.getMonth()+1)+'월';
+}
+// 달 이동 줄: 월 보기에서만 보여요. 버튼을 다시 그리지 않고 글자·상태만 바꿔서 누르던 버튼의 포커스가 유지돼요.
+function plRenderMonthNav(){
+  const nav = document.getElementById('pl-month-nav');
+  if(!nav) return;
+  const show = (plCurrentPeriod==='month');
+  nav.hidden = !show;
+  if(!show) return;
+  const off = plStatsMonthOffset, lo = plStatsMonthMin();
+  const prev = document.getElementById('pl-mn-prev'), next = document.getElementById('pl-mn-next');
+  const noPrev = off<=lo, noNext = off>=0;
+  document.getElementById('pl-mn-ttl').textContent = plMonthName(off)+(off===0 ? ' (이번 달)' : '');
+  prev.setAttribute('aria-disabled', noPrev ? 'true' : 'false');
+  next.setAttribute('aria-disabled', noNext ? 'true' : 'false');
+  prev.setAttribute('aria-label', noPrev ? '이전 달 (더 오래된 기록이 없어요)' : '이전 달, '+plMonthName(off-1));
+  next.setAttribute('aria-label', noNext ? '다음 달 (이번 달이 마지막이에요)' : '다음 달, '+plMonthName(off+1));
+}
+
+// 요약 칸 하나. sub는 '7회 중 1회 기록' 같은 보충 한 줄. 값이 없으면 '-'로 통일해요(단위는 붙이지 않아요).
+function plSumCell(icon, label, val, unit, sub){
+  const none = (val==='-');
+  return '<div class="sum-cell"><div class="trend-card-lbl"><span aria-hidden="true">'+icon+'</span> '+label+'</div>'+
+    '<div class="detail-cell-val">'+(none ? '<span aria-hidden="true">-</span><span class="sr-only">기록 없음</span>' : val+(unit ? '<span class="sum-unit"> '+unit+'</span>' : ''))+'</div>'+
+    (sub ? '<div class="sum-cell-sub">'+sub+'</div>' : '')+'</div>';
+}
+// 일부 기록에만 있는 값(최장 연속·칼로리·심박수)은 '몇 번 중 몇 번의 값인지' 알려 줘요
+function plCoverText(total, have){ return (have>0 && have<total) ? total+'회 중 '+have+'회 기록' : ''; }
+
 function plRenderStats(){
   const lf = document.getElementById('pl-stats-loadfail');
   if(plMarkLoadFailed('scr-stats')){ if(lf) lf.innerHTML = plLoadFailCardHTML(); return; }
   if(lf) lf.innerHTML = '';
-  const today = new Date();
+  const month = (plCurrentPeriod==='month');
+  const mo = plStatsMonth();
+  const monLabel = mo.cur ? '이번 달' : (mo.m+1)+'월';
   let filtered;
-  if(plCurrentPeriod==='week'){
+  if(!month){
     const start = plDaysAgo(6);
     filtered = PL_WORKOUTS.filter(function(w){ return plFromISO(w.date)>=start; });
   } else {
     filtered = PL_WORKOUTS.filter(function(w){
       const d = plFromISO(w.date);
-      return d.getMonth()===today.getMonth() && d.getFullYear()===today.getFullYear();
+      return d.getMonth()===mo.m && d.getFullYear()===mo.y;
     });
   }
+  plRenderMonthNav();
+
+  // 맨 위 4칸. 일부 기록에만 있는 값은 '몇 번 중 몇 번의 값'을 함께 적고, 하나도 없으면 '-'
+  const n = filtered.length;
   const totalDur = filtered.reduce(function(a,w){ return a+w.duration; },0);
-  const totalKcal = filtered.reduce(function(a,w){ return a+(w.kcalTotal||0); },0);
-  const stList = filtered.filter(function(w){ return w.maxStreakMin!=null; }).map(function(w){ return w.maxStreakMin; });
-  const bestStreakP = stList.length ? Math.max.apply(null, stList) : null;
-  const avgHrList = filtered.map(function(w){ return w.avgHr; }).filter(Boolean);
-  const avgHr = avgHrList.length ? Math.round(plAvg(avgHrList)) : 0;
-
+  const stList = filtered.map(function(w){ return w.maxStreakMin; }).filter(function(v){ return plHasNum(v) && v>0; });
+  const kcalList = filtered.map(function(w){ return w.kcalTotal; }).filter(function(v){ return plHasNum(v) && v>0; });
+  const hrList = filtered.map(function(w){ return w.avgHr; }).filter(function(v){ return plHasNum(v) && v>0; });
+  const bestStreak = stList.length ? Math.max.apply(null, stList) : null;
+  const totalKcal = kcalList.reduce(function(a,v){ return a+v; },0);
+  const avgHr = hrList.length ? Math.round(plAvg(hrList)) : null;
   document.getElementById('pl-summary-grid').innerHTML =
-    '<div class="sum-cell"><div class="trend-card-lbl">⏱️ 운동 · 시간</div><div class="detail-cell-val">'+filtered.length+'<span style="font-size:var(--fs-2);"> 회</span></div><div style="font-size:var(--fs-1);color:var(--text-dim);margin-top:2px;">'+totalDur.toFixed(0)+'분</div></div>'+
-    '<div class="sum-cell"><div class="trend-card-lbl">🌀 최장 연속</div><div class="detail-cell-val">'+(bestStreakP!=null?bestStreakP:'-')+'<span style="font-size:var(--fs-2);"> 분</span></div></div>'+
-    '<div class="sum-cell"><div class="trend-card-lbl">🔥 총 칼로리</div><div class="detail-cell-val">'+totalKcal.toFixed(0)+'<span style="font-size:var(--fs-2);"> kcal</span></div></div>'+
-    '<div class="sum-cell"><div class="trend-card-lbl">❤️ 평균 심박수</div><div class="detail-cell-val">'+(avgHr||'-')+'<span style="font-size:var(--fs-2);"> bpm</span></div></div>';
+    plSumCell('⏱️', '운동 · 시간', String(n), '회', totalDur.toFixed(0)+'분')+
+    plSumCell('🌀', '최장 연속', bestStreak!=null ? String(bestStreak) : '-', '분', plCoverText(n, stList.length))+
+    plSumCell('🔥', '총 칼로리', kcalList.length ? totalKcal.toFixed(0) : '-', 'kcal', plCoverText(n, kcalList.length))+
+    plSumCell('❤️', '평균 심박수', avgHr!=null ? String(avgHr) : '-', 'bpm', plCoverText(n, hrList.length));
 
+  // 월 보기: 목표 카드(보고 있는 달 기준)
   const challengeEl = document.getElementById('pl-monthly-challenge');
-  if(plCurrentPeriod==='month'){
+  if(month){
     const uniqueDates = {};
     filtered.forEach(function(w){ uniqueDates[w.date] = (uniqueDates[w.date]||0)+w.duration; });
     const achievedDays = Object.keys(uniqueDates).filter(function(d){ return plGoalMet(uniqueDates[d], PL_SETTINGS.dailyGoal); }).length;
-    const pct = Math.min(100, achievedDays/PL_SETTINGS.monthlyGoalDays*100);
+    const goalDays = PL_SETTINGS.monthlyGoalDays || 12;
     const goalMin = PL_SETTINGS.monthlyGoalMin || 600;
+    const pct = Math.min(100, achievedDays/goalDays*100);
     const distPct = Math.min(100, totalDur/goalMin*100);
+    const reached = (achievedDays>=goalDays) || (totalDur>=goalMin);
     challengeEl.innerHTML =
       '<div class="goal-card" style="margin-top:2px;margin-bottom:20px;">'+
-      '<div class="goal-row" style="margin-bottom:8px;"><span>이번 달 목표 ('+PL_SETTINGS.dailyGoal+'분 이상 운동일)</span><span>'+achievedDays+' / '+PL_SETTINGS.monthlyGoalDays+'일</span></div>'+
+      '<div class="goal-row" style="margin-bottom:8px;"><span>'+monLabel+' 목표 ('+PL_SETTINGS.dailyGoal+'분 이상 운동일)</span><span>'+achievedDays+' / '+goalDays+'일</span></div>'+
       '<div class="goal-bar"><span style="width:'+pct+'%;background:var(--green)"></span></div>'+
-      '<div class="goal-row" style="margin-top:14px;margin-bottom:8px;"><span>이번 달 운동 시간 목표</span><span>'+totalDur.toFixed(0)+' / '+goalMin+'분</span></div>'+
+      '<div class="goal-row" style="margin-top:14px;margin-bottom:8px;"><span>'+monLabel+' 운동 시간 목표</span><span>'+totalDur.toFixed(0)+' / '+goalMin+'분</span></div>'+
       '<div class="goal-bar"><span style="width:'+distPct+'%;background:var(--blue)"></span></div>'+
+      (reached ? '<div class="calc-hint" style="margin:12px 0 0;">목표를 채웠어요 🎉 더 도전하려면 설정에서 목표를 올려 보세요.</div>' : '')+
       '</div>';
   } else {
     challengeEl.innerHTML = '';
   }
 
+  // 몸 변화(몸무게·허리둘레·안정시 심박수) → 운동 기록(요일·달력) → 이번 달·지난달 비교 → 근력 → 코치 → 그래프 더 보기
+  const bodyShown = [plRenderWeightTrendChart(), plRenderWaistTrendChart(), plRenderRhrTrendChart()].some(Boolean);
+  document.getElementById('pl-stats-body-title').innerHTML = bodyShown ? '<div class="sec-label" role="heading" aria-level="2">몸 변화</div>' : '';
+
   const chartArea = document.getElementById('pl-stats-chart-area');
-  chartArea.innerHTML = '<div class="sec-label">'+(plCurrentPeriod==='week'?'요일별 운동량':'날짜별 운동량')+'</div>'+
-    '<div class="chart-card">'+(plCurrentPeriod==='week' ? plRenderWeekBarsHTML() : plRenderHeatmapHTML())+'</div>';
+  chartArea.innerHTML = month
+    ? '<div class="sec-label" role="heading" aria-level="2">'+monLabel+' 운동 달력</div><div class="chart-card cal-card">'+plRenderHeatmapHTML(mo.y, mo.m)+'</div>'
+    : '<div class="sec-label" role="heading" aria-level="2">최근 7일 운동</div><div class="chart-card cal-card">'+plRenderWeekDaysHTML()+'</div>';
+  plRenderMonthCompare();
   plRenderStrengthStats();
   plRenderCoachFeedback();
   plRenderAiCoachSection();
-  plRenderMonthCompare();
-  plRenderHrTrendChart();
-  plRenderKcalChart();
-  plRenderOverloadChart();
-  plRenderWeightTrendChart();
-  plRenderRhrTrendChart();
-  plRenderWaistTrendChart();
+  // 코치 글은 '최근 2주' 이야기라서, 지난 달을 보는 중에는 그 달 이야기처럼 보이지 않게 숨겨요(7일·이번 달 화면에서만 보여 줘요)
+  if(month && !mo.cur){
+    ['pl-coach-section', 'pl-ai-coach-section'].forEach(function(id){ const el = document.getElementById(id); if(el) el.style.display = 'none'; });
+  }
+  const moreShown = [plRenderHrTrendChart(), plRenderKcalChart(), plRenderOverloadChart()].some(Boolean);
+  const more = document.getElementById('pl-more-stats');
+  if(more) more.style.display = moreShown ? '' : 'none';
 }
 
-function plRenderWeekBarsHTML(){
-  const today = new Date();
-  const days = [];
+// 하루를 한 칸으로: 안에는 그날 운동한 분(分), 색은 목표 달성 여부(홈 화면의 이번 주 줄과 같은 규칙).
+function plRenderWeekDaysHTML(){
+  const today = new Date(), todayIso = plToISO(today);
+  let html = '', nAero = 0, nDone = 0, nStr = 0;
   for(let i=6;i>=0;i--){
     const d = new Date(today); d.setDate(today.getDate()-i);
-    days.push(d);
-  }
-  const wdLabels = ['일','월','화','수','목','금','토'];
-  const dayDurs = days.map(function(d){
     const iso = plToISO(d);
-    return PL_WORKOUTS.filter(function(w){ return w.date===iso; })
-      .reduce(function(a,w){ return a+w.duration; },0);
-  });
-  const maxDur = Math.max(1, Math.max.apply(null, dayDurs));
-  const bars = dayDurs.map(function(dur){
-    const heightPct = dur>0 ? Math.max((dur/maxDur*100),4) : 0;
-    const seg = dur>0 ? '<span style="height:100%;background:var(--green)"></span>' : '';
-    return '<div class="wbar-col" style="height:'+heightPct+'%;">'+seg+'</div>';
-  }).join('');
-  const lbls = days.map(function(d){ return '<span>'+wdLabels[d.getDay()]+'</span>'; }).join('');
-  return '<div class="wbar-wrap">'+bars+'</div><div class="wbar-labels">'+lbls+'</div>';
+    const st = plDayStatus(iso);
+    const min = Math.round(plDayTotalMin(iso));
+    if(st==='done' || st==='part') nAero++;
+    if(st==='done') nDone++;
+    if(st==='str') nStr++;
+    const inner = (st==='done' || st==='part') ? String(min) : (st==='str' ? '💪' : (st==='rest' ? '쉼' : ''));
+    const stText = st==='done' ? '운동 '+min+'분, 목표 달성' : (st==='part' ? '운동 '+min+'분, 목표에는 모자람' : (st==='str' ? '근력 운동' : (st==='rest' ? '쉬는 날' : '기록 없음')));
+    html += '<div class="week-day" role="button" tabindex="0" aria-label="'+plEsc(plDateKo(iso)+(iso===todayIso ? ' 오늘' : '')+', '+stText)+'" onclick="plOpenDayDetail(\''+iso+'\')">'+
+      '<span class="week-day-lbl" aria-hidden="true">'+PL_WD[d.getDay()]+'</span>'+
+      '<span class="week-day-circle'+(st!=='none' ? ' '+st : '')+(iso===todayIso ? ' today' : '')+'" aria-hidden="true">'+inner+'</span>'+
+      '<span class="week-day-mark" aria-hidden="true">'+d.getDate()+'</span>'+
+    '</div>';
+  }
+  const sum = (nAero===0 && nStr===0) ? '최근 7일 동안 운동 기록이 없어요'
+    : '최근 7일 중 '+nAero+'일 운동했어요'+(nAero ? ' · 목표 달성 '+nDone+'일' : '')+(nStr ? ' · 근력 '+nStr+'일' : '');
+  return '<div class="wd-sum">'+sum+'</div><div class="week-strip">'+html+'</div>'+plDayLegendHTML();
 }
 
-function plRenderHeatmapHTML(){
-  const today = new Date();
-  const y = today.getFullYear(), m = today.getMonth();
-  const firstDay = new Date(y,m,1);
-  const daysInMonth = new Date(y,m+1,0).getDate();
-  const startWeekday = firstDay.getDay();
-  const dayDur = {};
-  PL_WORKOUTS.forEach(function(w){
-    const d = plFromISO(w.date);
-    if(d.getFullYear()===y && d.getMonth()===m){
-      dayDur[d.getDate()] = (dayDur[d.getDate()]||0)+w.duration;
-    }
-  });
-  const vals = Object.keys(dayDur).map(function(k){ return dayDur[k]; });
-  const maxDur = Math.max(1, vals.length ? Math.max.apply(null, vals) : 1);
-  let cells = '';
-  for(let i=0;i<startWeekday;i++){ cells += '<div class="heat-cell" style="opacity:.25" aria-hidden="true"></div>'; }
+// 날짜 칸 색의 뜻(요일 줄·달력 공통). 진하게 채움=목표 달성, 연한 채움+테두리=목표 미만
+function plDayLegendHTML(){
+  const lg = function(cls, t){ return '<span><i class="day-sw '+cls+'"></i>'+t+'</span>'; };
+  return '<div class="week-legend">'+lg('done','목표 달성')+lg('part','목표 미만')+lg('str','근력')+lg('rest','쉼')+lg('none','기록 없음')+'</div>';
+}
+
+// 달력: 칸의 색은 '그날 목표를 채웠는가'(진하게 채움=달성 · 연하게 채움=목표 미만 · 보라=근력 · 점선=쉼).
+// 예전에는 '그 달 최댓값 대비' 진하기라 매일 30분씩 하면 칸이 전부 같은 색이었어요.
+function plRenderHeatmapHTML(y, m){
+  const now = new Date();
+  if(y==null || m==null){ y = now.getFullYear(); m = now.getMonth(); }
+  const todayIso = plToISO(now);
+  const daysInMonth = new Date(y, m+1, 0).getDate();
+  const startWeekday = new Date(y, m, 1).getDay();
+  let cells = PL_WD.map(function(w){ return '<div class="heat-wd" aria-hidden="true">'+w+'</div>'; }).join('');
+  for(let i=0;i<startWeekday;i++){ cells += '<div class="heat-cell blank" aria-hidden="true"></div>'; }
+  let nAero = 0, nDone = 0, nStr = 0;
   for(let day=1;day<=daysInMonth;day++){
-    const dur = dayDur[day]||0;
-    const a = dur>0 ? (0.2 + 0.8*(dur/maxDur)) : 0;
     const iso = plToISO(new Date(y,m,day));
-    cells += dur>0
-      ? '<div class="heat-cell on" style="--a:'+a.toFixed(2)+'" role="button" tabindex="0" aria-label="'+plEsc(plDateKo(iso)+', 운동 '+Math.round(dur)+'분')+'" onclick="plOpenDayDetail(\''+iso+'\')">'+day+'</div>'
-      : '<div class="heat-cell">'+day+'</div>';
+    const st = plDayStatus(iso);
+    const isToday = (iso===todayIso);
+    if(st==='none'){
+      cells += '<div class="heat-cell'+(isToday ? ' today' : '')+'" aria-hidden="true">'+day+'</div>';
+      continue;
+    }
+    if(st==='done' || st==='part') nAero++;
+    if(st==='done') nDone++;
+    if(st==='str') nStr++;
+    const min = Math.round(plDayTotalMin(iso));
+    const stText = st==='done' ? '운동 '+min+'분, 목표 달성' : (st==='part' ? '운동 '+min+'분, 목표에는 모자람' : (st==='str' ? '근력 운동' : '쉬는 날'));
+    cells += '<div class="heat-cell '+st+(isToday ? ' today' : '')+'" role="button" tabindex="0" aria-label="'+plEsc(plDateKo(iso)+(isToday ? ' 오늘' : '')+', '+stText)+'" onclick="plOpenDayDetail(\''+iso+'\')">'+day+'</div>';
   }
-  return '<div class="heat-grid">'+cells+'</div>'+
-    '<div class="heat-legend"><span class="heat-legend-box" style="--a:0"></span>없음'+
-    '<span class="heat-legend-box on" style="--a:.5;margin-left:8px;"></span>보통'+
-    '<span class="heat-legend-box on" style="--a:1;margin-left:8px;"></span>많이 함</div>';
+  const sum = (nAero===0 && nStr===0) ? (m+1)+'월에는 아직 운동 기록이 없어요'
+    : (m+1)+'월 중 '+nAero+'일 운동했어요'+(nAero ? ' · 목표 달성 '+nDone+'일' : '')+(nStr ? ' · 근력 '+nStr+'일' : '');
+  return '<div class="wd-sum">'+sum+'</div><div class="heat-grid">'+cells+'</div>'+plDayLegendHTML();
 }
 
 function plRenderAiCoachSection(){
@@ -4542,44 +4815,78 @@ async function plGenerateAiCoaching(){
   }
 }
 
+// 변화량을 말로: '1.2kg 줄었어요' / '변화가 없어요' (코치·비교 문장용. 화면 읽기에서 ▲▼ 기호보다 알아듣기 쉬워요)
+function plChangeWords(diff, digits, unit){
+  const a = Math.abs(diff);
+  if(a < Math.pow(10,-digits)/2) return '변화가 없어요';
+  return a.toFixed(digits)+unit+' '+(diff<0 ? '줄었어요' : '늘었어요');
+}
+
+// 코치의 피드백: 습관(연속 일수·최근 2주 달성일)과 몸의 변화를 중심으로 말해요.
+// 심박수가 조금 변했다고 '체력이 늘었다'고 단정하지 않고, 변화가 충분히 클 때(6% 이상)만 '~일 수 있어요'로 알려 줘요.
+// 최근 2주 기록이 3개 미만이면 이 칸은 통째로 숨겨요.
 function plRenderCoachFeedback(){
   const wrap = document.getElementById('pl-coach-feedback');
+  const section = document.getElementById('pl-coach-section');
+  if(!wrap) return;
   const cutoff = plDaysAgo(13);
   const recent = PL_WORKOUTS.filter(function(w){ return plFromISO(w.date) >= cutoff; })
     .sort(function(a,b){ return a.date.localeCompare(b.date); });
-
   if(recent.length < 3){
-    wrap.innerHTML = plEmptyCard('최근 2주간 기록이 3개 이상 쌓이면 피드백을 드려요.');
+    wrap.innerHTML = '';
+    if(section) section.style.display = 'none';
     return;
   }
+  if(section) section.style.display = '';
 
-  const half = Math.floor(recent.length/2);
-  function effOf(list){
-    const vals = list.filter(function(w){ return w.avgSpeed!=null && w.avgHr; }).map(function(w){ return w.avgSpeed/w.avgHr; });
-    return vals.length ? plAvg(vals) : null;
-  }
-  const effFirst = effOf(recent.slice(0, half));
-  const effSecond = effOf(recent.slice(half));
+  const goal = PL_SETTINGS.dailyGoal;
+  const lines = [];   // [아이콘, 문장] — 위에서부터: 주의 → 습관 → 운동 변화 → 몸 변화
 
+  // 1) 주의가 필요한 신호
+  const painRecent = recent.filter(function(w){ return w.discomfort>=1; });
   const rpeList = recent.map(function(w){ return w.rpe; }).filter(function(v){ return v!=null; });
   const avgRpe = rpeList.length ? plAvg(rpeList) : null;
-
-  function hrPerRpeOf(list){
-    const vals = list.filter(function(w){ return w.avgHr!=null && w.rpe!=null; }).map(function(w){ return w.avgHr/w.rpe; });
-    return vals.length ? plAvg(vals) : null;
+  if(painRecent.length>=2){
+    lines.push(['⚠️','최근 허리·갈비뼈 불편감이 여러 번 기록됐어요. 후프 무게를 낮추거나 며칠 쉬고, 계속되면 전문가와 상담하세요.']);
+  } else if(avgRpe!=null && avgRpe>=8.3 && recent.length>=4){
+    lines.push(['😮‍💨','최근 체감 강도가 계속 높게 나오고 있어요. 무리하고 있을 수 있으니, 하루 이틀은 가볍게 쉬거나 강도를 낮춰 보는 걸 추천해요.']);
   }
-  const hrRpeFirst = hrPerRpeOf(recent.slice(0, half));
-  const hrRpeSecond = hrPerRpeOf(recent.slice(half));
 
-  const daysInWindow = 14;
+  // 2) 습관: 연속 일수와 최근 14일 중 목표를 채운 날
+  const streak = plComputeStreak();
+  let goalDays = 0;
+  for(let i=0;i<14;i++){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    if(plGoalMet(plDayTotalMin(plToISO(d)), goal)) goalDays++;
+  }
   const uniqueDays = {};
   recent.forEach(function(w){ uniqueDays[w.date] = true; });
-  const activeDayRatio = Object.keys(uniqueDays).length / daysInWindow;
+  const activeDays = Object.keys(uniqueDays).length;
+  if(activeDays/14 < 0.3){
+    lines.push(['🌱','최근 2주 동안 운동한 날이 '+activeDays+'일이에요. 부담 없이 짧게라도 다시 리듬을 만들어 보세요.']);
+  } else if(streak>=2){
+    lines.push([streak>=7 ? '🔥' : '💪', streak+'일 연속으로 하루 목표('+goal+'분)를 채우고 있어요.'+(goalDays>streak ? ' 최근 14일로 보면 '+goalDays+'일 채웠어요.' : '')]);
+  } else if(goalDays>0){
+    lines.push(['💪','최근 14일 중 '+goalDays+'일 하루 목표('+goal+'분)를 채웠어요.']);
+  } else {
+    lines.push(['🌱','최근 14일 중 '+activeDays+'일 운동했어요. 하루 목표('+goal+'분)에는 조금씩 모자랐어요.']);
+  }
 
-  let icon = '💬', msg = '';
-
+  // 3) 운동 변화(앞쪽 절반 vs 뒤쪽 절반). 값이 충분히 달라졌을 때만 한 줄
+  const half = Math.floor(recent.length/2);
+  // 앞쪽·뒤쪽 절반 각각에 값이 2개 이상일 때만 비교해요(기록 하나끼리 비교하면 그날 컨디션 차이일 뿐이에요)
+  function effOf(list){
+    const vals = list.filter(function(w){ return w.avgSpeed!=null && w.avgHr; }).map(function(w){ return w.avgSpeed/w.avgHr; });
+    return vals.length>=2 ? plAvg(vals) : null;
+  }
+  function hrPerRpeOf(list){
+    const vals = list.filter(function(w){ return w.avgHr!=null && w.rpe!=null; }).map(function(w){ return w.avgHr/w.rpe; });
+    return vals.length>=2 ? plAvg(vals) : null;
+  }
+  const effFirst = effOf(recent.slice(0, half)), effSecond = effOf(recent.slice(half));
+  const hrRpeFirst = hrPerRpeOf(recent.slice(0, half)), hrRpeSecond = hrPerRpeOf(recent.slice(half));
   const hoopRecent = recent.filter(function(w){ return w.type==='훌라후프' && w.avgHr; });
-  let hoopMsg = null;
+  let signal = null;
   if(hoopRecent.length>=4){
     const hh = Math.floor(hoopRecent.length/2);
     const f = hoopRecent.slice(0,hh), l = hoopRecent.slice(hh);
@@ -4588,110 +4895,114 @@ function plRenderCoachFeedback(){
     const stF = f.map(function(w){ return w.maxStreakMin; }).filter(function(v){ return v!=null; });
     const stL = l.map(function(w){ return w.maxStreakMin; }).filter(function(v){ return v!=null; });
     if(kgL > kgF+0.05){
-      hoopMsg = ['⬆️','후프 무게를 올렸어요. 그래서 심박수가 조금 올라가는 건 자연스러워요. 새 무게에 몸이 적응할 때까지 시간을 짧게 가져가 보세요.'];
-    } else if(hrL < hrF*0.97){
-      hoopMsg = ['📈','같은 후프로 평균 심박수가 최근 '+((hrF-hrL)/hrF*100).toFixed(0)+'% 내려갔어요. 체력이 늘고 있다는 신호예요. 무게나 시간을 조금 올려볼 때예요.'];
-    } else if(hrL > hrF*1.05){
-      hoopMsg = ['🔋','같은 후프인데 평균 심박수가 올랐어요. 수면·수분·피로를 살펴보고 하루 정도 쉬어가 보세요.'];
+      signal = ['⬆️','후프 무게를 올렸어요. 그래서 심박수가 조금 올라가는 건 자연스러워요. 새 무게에 몸이 적응할 때까지 시간을 짧게 가져가 보세요.'];
+    } else if(hrL < hrF*0.94){
+      signal = ['💓','같은 후프로 평균 심박수가 최근 '+((hrF-hrL)/hrF*100).toFixed(0)+'% 내려갔어요. 몸이 후프에 적응했거나 컨디션이 좋았을 수 있어요.'];
+    } else if(hrL > hrF*1.06){
+      signal = ['🔋','같은 후프인데 평균 심박수가 최근 '+((hrL-hrF)/hrF*100).toFixed(0)+'% 올랐어요. 수면·수분·피로 때문일 수 있으니 하루쯤 쉬어 가 보세요.'];
     } else if(stF.length && stL.length && Math.max.apply(null,stL) > Math.max.apply(null,stF)){
-      hoopMsg = ['🌀','쉬지 않고 돌린 최장 시간이 늘고 있어요. 균형감과 코어 힘이 좋아지고 있어요.'];
+      signal = ['🌀','쉬지 않고 돌린 최장 시간이 늘고 있어요.'];
     }
   }
-  const painRecent = recent.filter(function(w){ return w.discomfort>=1; });
-
-  if(painRecent.length>=2){
-    icon = '⚠️';
-    msg = '최근 허리·갈비뼈 불편감이 여러 번 기록됐어요. 후프 무게를 낮추거나 며칠 쉬고, 계속되면 전문가와 상담하세요.';
-  } else if(avgRpe!=null && avgRpe>=8.3 && recent.length>=4){
-    icon = '😮‍💨';
-    msg = '최근 체감강도가 계속 높게 나오고 있어요. 무리하고 있을 수 있으니, 하루 이틀은 가볍게 쉬거나 강도를 낮춰보는 걸 추천해요.';
-  } else if(hoopMsg){
-    icon = hoopMsg[0]; msg = hoopMsg[1];
-  } else if(effFirst!=null && effSecond!=null && effSecond > effFirst*1.03){
-    icon = '📈';
-    const pct = ((effSecond-effFirst)/effFirst*100).toFixed(0);
-    msg = '같은 심박수 대비 속도가 최근 '+pct+'% 좋아졌어요. 심폐지구력이 늘고 있다는 신호예요. 지금 페이스를 유지해보세요.';
-  } else if(effFirst!=null && effSecond!=null && effSecond < effFirst*0.97){
-    icon = '🔋';
-    msg = '최근 심박 효율이 살짝 떨어졌어요. 컨디션 저하나 피로가 누적됐을 수 있으니, 수면과 휴식을 챙겨보는 게 좋겠어요.';
-  } else if(hrRpeFirst!=null && hrRpeSecond!=null && hrRpeSecond > hrRpeFirst*1.08){
-    icon = '💧';
-    const pct = ((hrRpeSecond-hrRpeFirst)/hrRpeFirst*100).toFixed(0);
-    msg = '체감강도는 비슷한데 그에 비해 심박수가 최근 '+pct+'% 더 높게 나오고 있어요. 피로 누적이나 수분 부족 신호일 수 있어요. 수분 섭취와 휴식을 챙겨보세요.';
-  } else if(activeDayRatio < 0.3){
-    icon = '🌱';
-    msg = '최근 2주간 운동 빈도가 낮아졌어요. 부담 없이 짧게라도 다시 리듬을 만들어보는 걸 추천해요.';
-  } else if(activeDayRatio >= 0.3){
-    icon = '💪';
-    msg = '꾸준히 잘 이어가고 있어요. 같은 페이스가 편안하게 느껴진다면, 시간이나 강도를 조금씩 늘려보는 것도 좋겠어요.';
-  } else {
-    msg = '데이터가 더 쌓이면 좀 더 구체적인 피드백을 드릴 수 있어요.';
+  if(!signal && effFirst!=null && effSecond!=null && effSecond > effFirst*1.06){
+    signal = ['🚴','같은 심박수일 때 속도가 최근 '+((effSecond-effFirst)/effFirst*100).toFixed(0)+'% 빨라졌어요. 몸이 적응하고 있을 수 있어요.'];
+  } else if(!signal && effFirst!=null && effSecond!=null && effSecond < effFirst*0.94){
+    signal = ['🔋','같은 심박수일 때 속도가 최근 '+((effFirst-effSecond)/effFirst*100).toFixed(0)+'% 느려졌어요. 피로가 쌓였을 수 있으니 수면과 휴식을 챙겨 보세요.'];
+  } else if(!signal && hrRpeFirst!=null && hrRpeSecond!=null && hrRpeSecond > hrRpeFirst*1.1){
+    signal = ['💧','체감 강도는 비슷한데 심박수가 최근 '+((hrRpeSecond-hrRpeFirst)/hrRpeFirst*100).toFixed(0)+'% 더 높게 나와요. 피로나 수분 부족 때문일 수 있어요.'];
   }
+  if(signal) lines.push(signal);
+
+  // 4) 몸의 변화(30일 전과 비교). 좋고 나쁨을 판단하지 않고 사실만 말해요
+  const bodyParts = [];
+  const wc = plBodyChange(plBodySeries('weight'), 'weight', 30, 7);
+  const cc = plBodyChange(plBodySeries('waist'), 'waist', 30, 14);
+  if(wc) bodyParts.push('몸무게는 '+plChangeWords(wc.diff, 1, 'kg'));
+  if(cc) bodyParts.push('허리둘레는 '+plChangeWords(cc.diff, 1, 'cm'));
+  if(bodyParts.length) lines.push(['📏','30일 전과 비교하면 '+bodyParts.join('. ')+'.']);
 
   wrap.innerHTML = '<div class="hero" style="display:block;">'+
-    '<div class="coach-msg">'+icon+' '+msg+'</div>'+
+    lines.map(function(l){ return '<div class="coach-msg coach-line"><span aria-hidden="true">'+l[0]+'</span> '+l[1]+'</div>'; }).join('')+
     '<div style="font-variant-numeric:tabular-nums;font-size:var(--fs-1);color:var(--text-faint);margin-top:12px;">참고용 규칙 기반 피드백이며 의료 진단이 아니에요. 통증·이상 시 전문가와 상담하세요.</div>'+
   '</div>';
 }
 
 
+// 이번 달 · 지난달 비교: 이번 달 1일~오늘과 지난달의 '같은 날짜까지'를 운동한 날 수·운동 시간으로 비교해요.
+// 지난달 기록이 없거나 지난 달을 보고 있을 때는 숨겨요.
 function plRenderMonthCompare(){
   const wrap = document.getElementById('pl-month-compare');
   const section = document.getElementById('pl-month-compare-section');
+  if(!wrap) return;
+  const hide = function(){ wrap.innerHTML = ''; if(section) section.style.display = 'none'; };
+  if(plCurrentPeriod!=='month' || plStatsMonthOffset!==0){ hide(); return; }
   const today = new Date();
-  const thisYm = { y: today.getFullYear(), m: today.getMonth() };
-  const lastMonthDate = new Date(today.getFullYear(), today.getMonth()-1, 1);
-  const lastYm = { y: lastMonthDate.getFullYear(), m: lastMonthDate.getMonth() };
+  const dom = today.getDate();
+  const cy = today.getFullYear(), cm = today.getMonth();
+  const pf = new Date(cy, cm-1, 1), py = pf.getFullYear(), pm = pf.getMonth();
+  const pDays = new Date(py, pm+1, 0).getDate();
+  const pEnd = Math.min(dom, pDays);
 
-  function statsFor(ym){
+  function statsFor(y, m, lastDay){
     const list = PL_WORKOUTS.filter(function(w){
       const d = plFromISO(w.date);
-      return d.getFullYear()===ym.y && d.getMonth()===ym.m;
+      return d.getFullYear()===y && d.getMonth()===m && d.getDate()<=lastDay;
     });
-    const hrs = list.map(function(w){ return w.avgHr; }).filter(function(v){ return v!=null; });
-    const effList = list.filter(function(w){ return w.avgSpeed!=null && w.avgHr; })
+    const days = {};
+    list.forEach(function(w){ days[w.date] = true; });
+    const hrs = list.map(function(w){ return w.avgHr; }).filter(function(v){ return plHasNum(v) && v>0; });
+    const eff = list.filter(function(w){ return plHasNum(w.avgSpeed) && plHasNum(w.avgHr) && w.avgHr>0; })
       .map(function(w){ return w.avgSpeed/w.avgHr; });
+    const st = list.map(function(w){ return w.maxStreakMin; }).filter(function(v){ return plHasNum(v) && v>0; });
     return {
-      count: list.length,
-      avgHr: hrs.length ? plAvg(hrs) : null,
-      eff: effList.length ? plAvg(effList) : null
+      n: list.length, days: Object.keys(days).length,
+      min: list.reduce(function(a,w){ return a+w.duration; },0),
+      hrN: hrs.length, avgHr: hrs.length ? plAvg(hrs) : null,
+      effN: eff.length, eff: eff.length ? plAvg(eff) : null,
+      best: st.length ? Math.max.apply(null, st) : 0
     };
   }
 
-  const cur = statsFor(thisYm);
-  const prev = statsFor(lastYm);
-
-  if(cur.count===0 || prev.count===0){
-    if(section) section.style.display = 'none';
-    return;
-  }
+  const prevAll = statsFor(py, pm, pDays);
+  if(prevAll.n===0){ hide(); return; }
   if(section) section.style.display = '';
 
-  const lines = [];
-  if(cur.eff!=null && prev.eff!=null){
-    const pct = ((cur.eff-prev.eff)/prev.eff*100);
-    if(pct>3) lines.push('심박 효율이 지난달보다 '+pct.toFixed(0)+'% 좋아졌어요 🎉 같은 심박수로 더 빠르게 움직이고 있어요.');
-    else if(pct<-3) lines.push('심박 효율이 지난달보다 '+Math.abs(pct).toFixed(0)+'% 낮아졌어요. 컨디션을 살펴보세요.');
-    else lines.push('심박 효율이 지난달과 비슷한 수준을 유지하고 있어요.');
+  // 달이 막 시작했을 때(1~2일)는 같은 기간끼리 비교할 만큼 쌓이지 않았어요
+  if(dom<3){
+    wrap.innerHTML = '<div class="cmp-card"><div class="cmp-note" style="margin-bottom:0;">새 달이 막 시작됐어요. 지난달에는 '+prevAll.days+'일 · '+Math.round(prevAll.min)+'분 운동했어요. 며칠 지나면 같은 기간끼리 비교해 드려요.</div></div>';
+    return;
   }
-  if(cur.avgHr!=null && prev.avgHr!=null){
-    const diff = cur.avgHr - prev.avgHr;
-    if(Math.abs(diff)>=2){
-      lines.push('평균 심박수가 지난달보다 '+(diff>0?'+':'')+diff.toFixed(0)+'bpm '+(diff<0?'낮아졌어요.':'높아졌어요.'));
-    }
-  }
-  const hoopBest = function(ym){
-    return PL_WORKOUTS.filter(function(w){ const d=plFromISO(w.date); return d.getFullYear()===ym.y && d.getMonth()===ym.m && w.maxStreakMin!=null; })
-      .reduce(function(a,w){ return Math.max(a,w.maxStreakMin); },0);
-  };
-  const hbCur = hoopBest(thisYm), hbPrev = hoopBest(lastYm);
-  if(hbCur>0 && hbPrev>0 && hbCur!==hbPrev){
-    lines.push('후프 최장 연속 시간이 지난달 '+hbPrev+'분 → 이번 달 '+hbCur+'분'+(hbCur>hbPrev?'으로 늘었어요 🎉':'이에요.'));
-  }
-  if(lines.length===0) lines.push('꾸준히 비슷한 페이스를 유지하고 있어요.');
 
-  wrap.innerHTML = '<div class="hero" style="display:block;">'+
-    lines.map(function(l){ return '<div class="coach-msg" style="font-size:var(--fs-4);margin-top:2px;">'+l+'</div>'; }).join('')+
+  const cur = statsFor(cy, cm, dom), prev = statsFor(py, pm, pEnd);
+  const curMin = Math.round(cur.min), prevMin = Math.round(prev.min);
+  const dd = cur.days - prev.days, dm = curMin - prevMin;
+  const parts = [];
+  parts.push(dd===0 ? '운동한 날은 지난달과 같아요.' : '운동한 날은 지난달보다 '+Math.abs(dd)+'일 '+(dd>0 ? '많아요.' : '적어요.'));
+  if(dm===0) parts.push('운동 시간은 지난달과 같아요.');
+  else parts.push('운동 시간은 지난달보다 '+Math.abs(dm)+'분'+(prevMin>0 ? '('+Math.round(Math.abs(dm)/prevMin*100)+'%)' : '')+' '+(dm>0 ? '더 길어요.' : '더 짧아요.'));
+
+  const extra = [];
+  if(cur.best>0 && prev.best>0 && cur.best!==prev.best){
+    extra.push('후프 최장 연속 시간은 같은 기간 기준으로 지난달 '+prev.best+'분, 이번 달 '+cur.best+'분'+(cur.best>prev.best ? '으로 늘었어요 🎉' : '이에요.'));
+  }
+  if(cur.hrN>=3 && prev.hrN>=3 && Math.abs(cur.avgHr-prev.avgHr)>=5){
+    const diff = Math.round(Math.abs(cur.avgHr-prev.avgHr));
+    extra.push('평균 심박수는 지난달보다 '+diff+'bpm '+(cur.avgHr>prev.avgHr ? '높아요.' : '낮아요.')+' 후프 무게나 그날 컨디션에 따라 달라질 수 있어요.');
+  }
+  if(cur.effN>=2 && prev.effN>=2){
+    const pct = (cur.eff-prev.eff)/prev.eff*100;
+    if(Math.abs(pct)>=6) extra.push('같은 심박수일 때 속도가 지난달보다 '+Math.abs(pct).toFixed(0)+'% '+(pct>0 ? '빨라요.' : '느려요.')+' (자전거·걷기·러닝 기록 기준)');
+  }
+
+  const rng = function(last){ return last===1 ? '1일' : '1일~'+last+'일'; };
+  wrap.innerHTML = '<div class="cmp-card">'+
+    '<div class="cmp-note">이번 달 '+rng(dom)+'과 지난달 같은 기간('+rng(pEnd)+')을 비교해요.</div>'+
+    '<table class="cmp-table"><thead><tr><th scope="col"><span class="sr-only">항목</span></th><th scope="col">이번 달</th><th scope="col">지난달</th></tr></thead><tbody>'+
+      '<tr><th scope="row">운동한 날</th><td>'+cur.days+'일</td><td>'+prev.days+'일</td></tr>'+
+      '<tr><th scope="row">운동 시간</th><td>'+curMin+'분</td><td>'+prevMin+'분</td></tr>'+
+    '</tbody></table>'+
+    '<div class="cmp-line">'+parts.join(' ')+'</div>'+
+    extra.map(function(t){ return '<div class="cmp-line">'+t+'</div>'; }).join('')+
   '</div>';
 }
 
@@ -4699,10 +5010,13 @@ function plRenderMonthCompare(){
 // · 한 그래프에는 한 가지 단위만 그려요(같은 단위끼리는 한 그래프에 겹쳐도 돼요).
 // · 세로축의 맨 위·맨 아래 숫자를 왼쪽에 적고, 처음·끝 날짜를 아래에 적어요.
 // · 글자는 SVG 안이 아니라 HTML로 올려요. 화면이 좁아져도 글자가 작아지지 않고, iPhone의 글자 크기 설정을 따라가요.
+// · 기록이 없어서 그릴 게 없는 그래프는 제목까지 통째로 숨겨요(각 그리기 함수는 '그렸는지'를 true/false로 돌려줘요).
 const PL_CH = { W:300, H:150, padL:12, padR:12, padT:14, padB:14 };
 
-// 세로 범위를 눈금 간격에 맞춰 '깔끔한 숫자'로 넓혀요(그래프 왼쪽에 이 두 숫자가 적혀요)
-function plNiceRange(min, max){
+// 세로 범위를 눈금 간격에 맞춰 '깔끔한 숫자'로 넓혀요(그래프 왼쪽에 이 두 숫자가 적혀요).
+// minSpan: 값의 폭이 이보다 좁으면 이 폭만큼은 보이게 넓혀요(거의 같은 값이 화면 가득 출렁이는 것처럼 보이는 걸 막아요)
+function plNiceRange(min, max, minSpan){
+  if(minSpan>0 && (max-min)<minSpan){ const mid = (min+max)/2; min = mid-minSpan/2; max = mid+minSpan/2; }
   if(!(max>min)){ const s = Math.abs(min)>=100 ? 10 : 1; return { lo:min-s, hi:min+s }; }
   const r = max-min;
   const step = r<=5 ? 1 : (r<=30 ? 5 : (r<=100 ? 10 : (r<=400 ? 50 : 100)));
@@ -4714,7 +5028,8 @@ function plNiceRange(min, max){
 
 function plAxisNum(v){ return Number.isInteger(v) ? String(v) : String(Math.round(v*10)/10); }
 
-// o: { id, n(칸 수), lo, hi(세로 범위), slots(true면 칸의 가운데에 찍기), bars:{vals,color}, lines:[{vals,color,area,dash,w,dotR,tag}], xlabels, aria }
+// o: { id, n(칸 수), lo, hi(세로 범위), slots(true면 칸의 가운데에 찍기), bars:{vals,color},
+//      lines:[{vals,color,area,dash,w,dotR,tag,noLine(점만),opacity(점의 진하기)}], xlabels, aria }
 function plChartHTML(o){
   const C = PL_CH, n = o.n;
   const plotW = C.W-C.padL-C.padR, plotH = C.H-C.padT-C.padB;
@@ -4740,17 +5055,19 @@ function plChartHTML(o){
     s.vals.forEach(function(v,i){ if(v!=null && !isNaN(v)) pts.push({ i:i, v:v }); });
     if(!pts.length) return;
     const poly = pts.map(function(p){ return f1(xAt(p.i))+','+f1(yAt(p.v)); }).join(' ');
-    if(s.area && pts.length>1){
+    if(s.area && !s.noLine && pts.length>1){
       const gid = o.id+'-g'+si;
       defs += '<linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="'+s.color+'" stop-opacity="0.25"/><stop offset="100%" stop-color="'+s.color+'" stop-opacity="0"/></linearGradient>';
       marks += '<path d="M'+f1(xAt(pts[0].i))+','+f1(C.padT+plotH)+' L'+poly.split(' ').join(' L')+' L'+f1(xAt(pts[pts.length-1].i))+','+f1(C.padT+plotH)+' Z" fill="url(#'+gid+')"/>';
     }
-    marks += '<polyline points="'+poly+'" fill="none" stroke="'+s.color+'" stroke-width="'+(s.w||2.5)+'" stroke-linejoin="round" stroke-linecap="round"'+(s.dash ? ' stroke-dasharray="'+s.dash+'"' : '')+'/>';
+    if(!s.noLine){
+      marks += '<polyline points="'+poly+'" fill="none" stroke="'+s.color+'" stroke-width="'+(s.w||2.5)+'" stroke-linejoin="round" stroke-linecap="round"'+(s.dash ? ' stroke-dasharray="'+s.dash+'"' : '')+'/>';
+    }
     const autoR = pts.length<=12 ? 4 : (pts.length<=24 ? 3 : (pts.length<=45 ? 2.2 : 0));   // 점이 많으면 작게, 아주 많으면 선만
     pts.forEach(function(p, k){
       let r = typeof s.dotR==='function' ? s.dotR(p.i) : (s.dotR!=null ? s.dotR : autoR);
-      if(k===pts.length-1 && r<4 && typeof s.dotR!=='function') r = 4;                      // 가장 최근 값은 크게
-      if(r>0) marks += '<circle cx="'+f1(xAt(p.i))+'" cy="'+f1(yAt(p.v))+'" r="'+r+'" fill="'+s.color+'" stroke="var(--surface)" stroke-width="1.5"/>';
+      if(k===pts.length-1 && r<4 && typeof s.dotR!=='function' && !s.noLine) r = 4;         // 가장 최근 값은 크게
+      if(r>0) marks += '<circle cx="'+f1(xAt(p.i))+'" cy="'+f1(yAt(p.v))+'" r="'+r+'" fill="'+s.color+'"'+(s.opacity!=null ? ' fill-opacity="'+s.opacity+'"' : ' stroke="var(--surface)" stroke-width="1.5"')+'/>';
     });
     if(s.tag && pts.length>=2){
       [[pts[0],'l'],[pts[pts.length-1],'r']].forEach(function(t){
@@ -4772,10 +5089,10 @@ function plChartHTML(o){
     '<div class="ch-plot"><svg viewBox="0 0 '+C.W+' '+C.H+'" aria-hidden="true" focusable="false">'+(defs ? '<defs>'+defs+'</defs>' : '')+marks+'</svg>'+tags+'</div></div>'+xs;
 }
 
-// 그래프 아래 범례: items = [{ color, text, dash }]
+// 그래프 아래 범례: items = [{ color, text, dash, faint(옅은 점) }]
 function plChartLegend(items){
   return '<div class="ch-legend">'+items.map(function(it){
-    return '<span><i'+(it.dash ? ' class="dash" style="color:'+it.color+'"' : ' style="background:'+it.color+'"')+'></i>'+it.text+'</span>';
+    return '<span><i'+(it.dash ? ' class="dash" style="color:'+it.color+'"' : ' style="background:'+it.color+(it.faint ? ';opacity:.5' : '')+'"')+'></i>'+it.text+'</span>';
   }).join('')+'</div>';
 }
 
@@ -4789,83 +5106,102 @@ function plWeightChartWindow(all){
   return win.length>=10 ? win : all.slice(-10);
 }
 
+// 날짜 기준 이동 평균: 각 기록마다 그날을 포함한 최근 days일 안에 있는 기록들의 평균
+function plRollingAvgByDate(series, key, days){
+  const ms = series.map(function(b){ return plFromISO(b.date).getTime(); });
+  return series.map(function(b, i){
+    let sum = 0, cnt = 0;
+    for(let j=i; j>=0; j--){
+      if((ms[i]-ms[j])/86400000 > days-1) break;
+      sum += series[j][key]; cnt++;
+    }
+    return sum/cnt;
+  });
+}
+
+// 몸무게: 거의 매일 잰 기록(14개 이상)은 '그날 값 = 옅은 점'과 '7일 평균 = 굵은 선'으로 그려요(들쭉날쭉한 하루 값 대신 흐름이 보이게).
+// 이때 숫자는 그래프 안이 아니라 아래 범례에 적어서 끝 숫자가 서로 겹치지 않아요.
 function plRenderWeightTrendChart(){
   const wrap = document.getElementById('pl-weight-trend-chart');
+  if(!wrap) return false;
   const all = plBodySeries('weight');
   const sorted = plWeightChartWindow(all);
-  if(sorted.length<2){
-    wrap.innerHTML = plEmptyCard('몸무게 기록이 2개 이상 쌓이면 추이가 보여요.');
-    return;
-  }
+  if(sorted.length<2){ wrap.innerHTML = ''; return false; }
   const vals = sorted.map(function(b){ return b.weight; });
-  const rg = plNiceRange(Math.min.apply(null, vals), Math.max.apply(null, vals));
+  const dense = sorted.length>=14;
+  const avg7 = dense ? plRollingAvgByDate(sorted, 'weight', 7) : null;
+  const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
+  const rg = plNiceRange(lo0, hi0, 3);
   const first = sorted[0], last = sorted[sorted.length-1];
-  wrap.innerHTML = '<div class="chart-card">'+
+  const lines = dense
+    ? [{ vals:vals, color:'var(--blue)', noLine:true, dotR:2, opacity:0.45 },
+       { vals:avg7, color:'var(--blue)', area:true, w:2.75, dotR:0 }]
+    : [{ vals:vals, color:'var(--blue)', area:true, tag:function(v){ return v.toFixed(1); } }];
+  const legend = dense ? plChartLegend([
+    { color:'var(--blue)', text:'7일 평균 '+avg7[avg7.length-1].toFixed(1)+'kg' },
+    { color:'var(--blue)', faint:true, text:'그날 잰 값 '+last.weight.toFixed(1)+'kg' }]) : '';
+  wrap.innerHTML = '<div class="chart-card"><div class="chart-lbl">몸무게 추이</div>'+
     plChartHTML({ id:'wt', n:sorted.length, lo:rg.lo, hi:rg.hi,
-      aria:'몸무게 추이. '+plDateKo(first.date,{noWd:true})+' '+first.weight.toFixed(1)+'킬로그램에서 '+plDateKo(last.date,{noWd:true})+' '+last.weight.toFixed(1)+'킬로그램. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
-      lines:[{ vals:vals, color:'var(--blue)', area:true, tag:function(v){ return v.toFixed(1); } }] })+
+      aria:'몸무게 추이. '+plDateKo(first.date,{noWd:true})+' '+first.weight.toFixed(1)+'킬로그램에서 '+plDateKo(last.date,{noWd:true})+' '+last.weight.toFixed(1)+'킬로그램. 가장 낮은 값 '+lo0.toFixed(1)+', 가장 높은 값 '+hi0.toFixed(1)+(dense ? '. 최근 7일 평균 '+avg7[avg7.length-1].toFixed(1)+'킬로그램' : '')+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
+      lines:lines })+
+    legend+
     plChartFoot(first.date, last.date, '단위: kg')+
     '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, 'weight', 'kg', 1)+'</div></div>';
+  return true;
 }
 
 // 안정시 심박수는 몸무게와 단위가 달라서 따로 그려요. 기록이 2개 미만이면 이 칸 전체를 숨겨요.
 function plRenderRhrTrendChart(){
-  const sec = document.getElementById('pl-rhr-label');
   const wrap = document.getElementById('pl-rhr-trend-chart');
-  if(!wrap) return;
+  if(!wrap) return false;
   const all = plBodySeries('restingHr');
   const sorted = plWeightChartWindow(all);
-  if(sorted.length<2){
-    wrap.innerHTML = '';
-    if(sec) sec.style.display = 'none';
-    return;
-  }
-  if(sec) sec.style.display = '';
+  if(sorted.length<2){ wrap.innerHTML = ''; return false; }
   const vals = sorted.map(function(b){ return b.restingHr; });
-  const rg = plNiceRange(Math.min.apply(null, vals), Math.max.apply(null, vals));
+  const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
+  const rg = plNiceRange(lo0, hi0, 10);
   const first = sorted[0], last = sorted[sorted.length-1];
-  wrap.innerHTML = '<div class="chart-card">'+
+  wrap.innerHTML = '<div class="chart-card"><div class="chart-lbl">안정시 심박수 추이</div>'+
     plChartHTML({ id:'rhr', n:sorted.length, lo:rg.lo, hi:rg.hi,
-      aria:'안정시 심박수 추이. '+plDateKo(first.date,{noWd:true})+' '+Math.round(first.restingHr)+'에서 '+plDateKo(last.date,{noWd:true})+' '+Math.round(last.restingHr)+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
+      aria:'안정시 심박수 추이. '+plDateKo(first.date,{noWd:true})+' '+Math.round(first.restingHr)+'에서 '+plDateKo(last.date,{noWd:true})+' '+Math.round(last.restingHr)+'. 가장 낮은 값 '+Math.round(lo0)+', 가장 높은 값 '+Math.round(hi0)+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
       lines:[{ vals:vals, color:'var(--green)', area:true, tag:function(v){ return String(Math.round(v)); } }] })+
-    plChartFoot(first.date, last.date, '단위: bpm · 꾸준히 낮아지면 심폐체력이 좋아지고 있다는 신호예요')+
+    plChartFoot(first.date, last.date, '단위: bpm · 꾸준히 낮아지면 심폐체력이 좋아지고 있을 수 있어요')+
     '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, 'restingHr', 'bpm', 0)+'</div></div>';
+  return true;
 }
 
 function plRenderWaistTrendChart(){
   const wrap = document.getElementById('pl-waist-trend-chart');
-  if(!wrap) return;
+  if(!wrap) return false;
   const all = plBodySeries('waist');
   const sorted = all.slice(-10);
-  if(sorted.length<2){
-    wrap.innerHTML = plEmptyCard('허리둘레 기록이 2개 이상 쌓이면 추이가 보여요.<br>한 달에 한 번쯤, 같은 자리(배꼽 높이)에서 재면 변화를 알아보기 좋아요.');
-    return;
-  }
+  if(sorted.length<2){ wrap.innerHTML = ''; return false; }
   const vals = sorted.map(function(b){ return b.waist; });
-  const rg = plNiceRange(Math.min.apply(null, vals), Math.max.apply(null, vals));
+  const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
+  const rg = plNiceRange(lo0, hi0, 4);
   const first = sorted[0], last = sorted[sorted.length-1];
   const whtr = plCalcWhtr(all[all.length-1].waist);
-  wrap.innerHTML = '<div class="chart-card">'+
+  wrap.innerHTML = '<div class="chart-card"><div class="chart-lbl">허리둘레 추이</div>'+
     plChartHTML({ id:'wa', n:sorted.length, lo:rg.lo, hi:rg.hi,
-      aria:'허리둘레 추이. '+plDateKo(first.date,{noWd:true})+' '+first.waist.toFixed(1)+'센티미터에서 '+plDateKo(last.date,{noWd:true})+' '+last.waist.toFixed(1)+'센티미터. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
+      aria:'허리둘레 추이. '+plDateKo(first.date,{noWd:true})+' '+first.waist.toFixed(1)+'센티미터에서 '+plDateKo(last.date,{noWd:true})+' '+last.waist.toFixed(1)+'센티미터. 가장 낮은 값 '+lo0.toFixed(1)+', 가장 높은 값 '+hi0.toFixed(1)+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
       lines:[{ vals:vals, color:'var(--purple)', area:true, tag:function(v){ return v.toFixed(1); } }] })+
     plChartFoot(first.date, last.date, '단위: cm')+
     '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, 'waist', 'cm', 1)+(whtr!=null ? '<br>허리-신장비 '+whtr.toFixed(2)+' (0.5 미만이 참고 기준이에요)' : '')+'</div></div>';
+  return true;
 }
 
-// 최근 7번의 심박수: 평균(굵은 초록 선, 점 크기=체감강도)과 최고(점선). 둘 다 bpm이라 한 그래프의 같은 세로축을 써요.
+// 최근 7번의 심박수: 평균(굵은 초록 선, 점 크기=체감 강도)과 최고(점선). 둘 다 bpm이라 한 그래프의 같은 세로축을 써요.
 function plRenderHrTrendChart(){
   const wrap = document.getElementById('pl-hr-trend-chart');
+  if(!wrap) return false;
   const recent = PL_WORKOUTS.slice().sort(function(a,b){ return a.date.localeCompare(b.date) || a.id.localeCompare(b.id); }).slice(-7);
   const withHr = recent.filter(function(w){ return w.avgHr!=null; });
-  if(withHr.length<2){
-    wrap.innerHTML = plEmptyCard('평균 심박수 기록이 2개 이상 쌓이면 추이가 보여요.');
-    return;
-  }
+  if(withHr.length<2){ wrap.innerHTML = ''; return false; }
   const avgVals = withHr.map(function(w){ return w.avgHr; });
   const maxVals = withHr.map(function(w){ return w.maxHr!=null ? w.maxHr : null; });
   const hasMax = maxVals.filter(function(v){ return v!=null; }).length>=2;
-  const rg = plNiceRange(Math.min.apply(null, avgVals), Math.max.apply(null, hasMax ? avgVals.concat(maxVals.filter(function(v){ return v!=null; })) : avgVals));
+  const all = avgVals.concat(hasMax ? maxVals.filter(function(v){ return v!=null; }) : []);
+  const rg = plNiceRange(Math.min.apply(null, avgVals), Math.max.apply(null, all), 20);
   const lines = [];
   if(hasMax) lines.push({ vals:maxVals, color:'var(--text-dim)', dash:'5,4', w:2, dotR:3 });
   lines.push({ vals:avgVals, color:'var(--green)', area:true,
@@ -4874,12 +5210,13 @@ function plRenderHrTrendChart(){
   const first = withHr[0], last = withHr[withHr.length-1];
   const legend = [{ color:'var(--green)', text:'평균 심박수 '+Math.round(last.avgHr)+'bpm' }];
   if(hasMax){ const lm = withHr.slice().reverse().find(function(w){ return w.maxHr!=null; }); legend.push({ color:'var(--text-dim)', dash:true, text:'최고 심박수 '+Math.round(lm.maxHr)+'bpm' }); }
-  wrap.innerHTML = '<div class="chart-card">'+
+  wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">심박수 추이 (최근 7회)</div><div class="chart-card">'+
     plChartHTML({ id:'hr', n:withHr.length, lo:rg.lo, hi:rg.hi,
-      aria:'최근 '+withHr.length+'번의 평균 심박수'+(hasMax ? '와 최고 심박수' : '')+' 추이. 평균은 '+Math.round(first.avgHr)+'에서 '+Math.round(last.avgHr)+'bpm. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
+      aria:'최근 '+withHr.length+'번의 평균 심박수'+(hasMax ? '와 최고 심박수' : '')+' 추이. 평균은 '+Math.round(first.avgHr)+'에서 '+Math.round(last.avgHr)+'bpm, 가장 낮은 평균 '+Math.round(Math.min.apply(null, avgVals))+', 가장 높은 평균 '+Math.round(Math.max.apply(null, avgVals))+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
       lines:lines })+
     plChartLegend(legend)+
-    plChartFoot(first.date, last.date, '단위: bpm · 점이 클수록 체감강도(RPE)가 높았어요')+'</div>';
+    plChartFoot(first.date, last.date, '단위: bpm · 점이 클수록 체감 강도가 높았어요')+'</div>';
+  return true;
 }
 
 function plNormalize(v, min, max){
@@ -4890,27 +5227,26 @@ function plNormalize(v, min, max){
 // 활동 칼로리는 심박수와 단위가 달라서 따로 그려요.
 function plRenderKcalChart(){
   const wrap = document.getElementById('pl-kcal-trend-chart');
-  if(!wrap) return;
+  if(!wrap) return false;
   const recent = PL_WORKOUTS.slice().sort(function(a,b){ return a.date.localeCompare(b.date) || a.id.localeCompare(b.id); }).slice(-7);
   const data = recent.filter(function(w){ return w.kcalActive!=null; });
-  if(data.length<2){
-    wrap.innerHTML = plEmptyCard('활동 칼로리를 입력한 기록이 2개 이상 쌓이면 추이가 보여요.');
-    return;
-  }
+  if(data.length<2){ wrap.innerHTML = ''; return false; }
   const vals = data.map(function(w){ return w.kcalActive; });
-  const rg = plNiceRange(Math.min.apply(null, vals), Math.max.apply(null, vals));
+  const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
+  const rg = plNiceRange(lo0, hi0, 100);
   const first = data[0], last = data[data.length-1];
-  wrap.innerHTML = '<div class="chart-card">'+
+  wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">활동 칼로리 추이 (최근 7회)</div><div class="chart-card">'+
     plChartHTML({ id:'kc', n:data.length, lo:rg.lo, hi:rg.hi,
-      aria:'최근 '+data.length+'번의 활동 칼로리 추이. '+Math.round(first.kcalActive)+'에서 '+Math.round(last.kcalActive)+'킬로칼로리. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
+      aria:'최근 '+data.length+'번의 활동 칼로리 추이. '+Math.round(first.kcalActive)+'에서 '+Math.round(last.kcalActive)+'킬로칼로리, 가장 낮은 값 '+Math.round(lo0)+', 가장 높은 값 '+Math.round(hi0)+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
       lines:[{ vals:vals, color:'var(--amber)', area:true, tag:function(v){ return String(Math.round(v)); } }] })+
     plChartFoot(first.date, last.date, '단위: kcal')+'</div>';
+  return true;
 }
 
-// 최근 8주: 운동 시간(분)과 체감강도(RPE)는 단위가 달라서 그래프를 둘로 나눠요.
+// 최근 8주: 운동 시간(분)과 체감 강도는 단위가 달라서 그래프를 둘로 나눠요.
 function plRenderOverloadChart(){
   const wrap = document.getElementById('pl-overload-chart');
-  if(!wrap) return;
+  if(!wrap) return false;
   const weeks = [];
   for(let i=7;i>=0;i--){
     const end = plDaysAgo(i*7);
@@ -4924,34 +5260,35 @@ function plRenderOverloadChart(){
     });
     const totalDur = items.reduce(function(a,w){ return a+w.duration; },0);
     const rpeList = items.map(function(w){ return w.rpe; }).filter(function(v){ return v!=null; });
-    return { totalDur: totalDur, avgRpe: rpeList.length ? plAvg(rpeList) : null, hasData: items.length>0, label: (wk.start.getMonth()+1)+'/'+wk.start.getDate() };
+    return { totalDur: totalDur, avgRpe: rpeList.length ? plAvg(rpeList) : null, hasData: items.length>0,
+      label: (wk.start.getMonth()+1)+'/'+wk.start.getDate(),
+      say: (wk.start.getMonth()+1)+'월 '+wk.start.getDate()+'일에 시작한 주' };
   });
   const activeWeeks = weekData.filter(function(w){ return w.hasData; });
-  if(activeWeeks.length<2){
-    wrap.innerHTML = plEmptyCard('2주 이상 데이터가 쌓이면 진행 추이가 보여요.');
-    return;
-  }
+  if(activeWeeks.length<2){ wrap.innerHTML = ''; return false; }
   const n = weekData.length;
   const xlabels = weekData.map(function(w){ return w.label; });
   const durs = weekData.map(function(w){ return w.totalDur; });
   const maxDur = Math.max.apply(null, durs.concat([1]));
-  const lastW = weekData[n-1];
-  let html = '<div class="chart-card"><div class="chart-lbl">주간 총 운동시간 (분)</div>'+
+  let html = '<div class="sec-label" role="heading" aria-level="2">최근 8주 변화</div>'+
+    '<div class="chart-card"><div class="chart-lbl">주간 총 운동시간 (분)</div>'+
     plChartHTML({ id:'ovt', n:n, slots:true, lo:0, hi:plNiceRange(0, maxDur).hi, bars:{ vals:durs, color:'var(--blue)' }, xlabels:xlabels,
-      aria:'최근 8주 주간 운동시간. 가장 최근 주는 '+Math.round(lastW.totalDur)+'분.' })+
+      aria:'최근 8주 주간 운동시간. '+weekData.map(function(w){ return w.say+' '+Math.round(w.totalDur)+'분'; }).join(', ')+'.' })+
     '<div class="ch-foot"><div class="chart-note">각 칸은 7일 합계예요. 아래 날짜는 그 주가 시작한 날이에요.</div></div></div>';
 
+  // 체감 강도는 1~10 점수라서 세로축을 1~10으로 고정해요(6~7만 있어도 화면 가득 출렁이지 않게). 점이 3개 미만이면 선 없이 점만.
   const rpeVals = weekData.map(function(w){ return w.avgRpe; });
   const rpeNums = rpeVals.filter(function(v){ return v!=null; });
-  if(rpeNums.length>=2){
-    const rg = plNiceRange(Math.min.apply(null, rpeNums), Math.max.apply(null, rpeNums));
-    html += '<div class="chart-card"><div class="chart-lbl">주간 평균 체감강도 (RPE, 1~10)</div>'+
-      plChartHTML({ id:'ovr', n:n, slots:true, lo:rg.lo, hi:rg.hi, xlabels:xlabels,
-        aria:'최근 8주 주간 평균 체감강도. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
-        lines:[{ vals:rpeVals, color:'var(--amber)', w:2.25, tag:function(v){ return (Math.round(v*10)/10).toFixed(1); } }] })+
-      '<div class="ch-foot"><div class="chart-note">체감강도를 적은 주만 점이 찍혀요.</div></div></div>';
+  if(rpeNums.length>=1){
+    const dotsOnly = rpeNums.length<3;
+    html += '<div class="chart-card"><div class="chart-lbl">주간 평균 체감 강도 (1~10)</div>'+
+      plChartHTML({ id:'ovr', n:n, slots:true, lo:1, hi:10, xlabels:xlabels,
+        aria:'최근 8주 주간 평균 체감 강도. '+weekData.filter(function(w){ return w.avgRpe!=null; }).map(function(w){ return w.say+' '+(Math.round(w.avgRpe*10)/10).toFixed(1); }).join(', ')+'. 세로 범위 1에서 10.',
+        lines:[{ vals:rpeVals, color:'var(--amber)', w:2.25, noLine:dotsOnly, dotR:dotsOnly ? 4.5 : undefined, tag:dotsOnly ? undefined : function(v){ return (Math.round(v*10)/10).toFixed(1); } }] })+
+      '<div class="ch-foot"><div class="chart-note">체감 강도를 적은 주만 점이 찍혀요.</div></div></div>';
   }
   wrap.innerHTML = html;
+  return true;
 }
 
 // '더 입력하기' 칸을 열고 닫아요(버튼 글자·화살표 모양은 그대로, 열림 상태만 바뀜)
