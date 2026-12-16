@@ -7,7 +7,8 @@
  *   user      : { uid, email, displayName } | null   (이미 로그인된 상태로 시작)
  *   popupUser : 로그인 창으로 로그인할 때의 사용자
  *   rules     : { limit: 500000, allowDelete: false }  ← firestore.rules 에서 읽어 온 값
- *   requireRecentLogin : true 이면 계정 삭제가 'auth/requires-recent-login' 으로 한 번 거절됨
+ *   requireRecentLogin : true 이면 본인 확인(reauthenticateWithPopup)을 하기 전까지 계정 삭제가 'auth/requires-recent-login' 으로 거절됨
+ * 시험 도구 추가: __fake.reauthFail = '오류코드'(본인 확인 실패 흉내), __fake.failAuthDelete(코드, 횟수)(계정 삭제 실패 흉내)
  * 시험에서 쓰는 도구는 window.__fake 에 있습니다 (getDoc/setDoc/offline/failNext/log ...).
  * 새로고침해도 이어지도록 가짜 서버·로그인 상태는 localStorage 의 __fakeDB / __fakeAuth 에 보관합니다.
  */
@@ -48,11 +49,14 @@
     var o = Object.assign({}, u);
     o.getIdToken = function(){ return Promise.resolve('fake-token'); };
     o.reauthenticateWithPopup = function(){
+      if(window.__fake.reauthFail) return Promise.reject(mkErr(window.__fake.reauthFail));      // 본인 확인 창을 닫음·차단 등
       log.reauth++;
       window.__fake.reauthed = true;
       return Promise.resolve({ user: o });
     };
     o['delete'] = function(){
+      var af = window.__fake.authDeleteFail;                                                      // 계정 삭제 실패 흉내 { code, left }
+      if(af && af.left>0){ af.left--; return Promise.reject(mkErr(af.code)); }
       if(T.requireRecentLogin && !window.__fake.reauthed) return Promise.reject(mkErr('auth/requires-recent-login'));
       log.authDeleted.push(u.uid);
       save(AUTHKEY, 'none');
@@ -179,6 +183,9 @@
   window.__fake = {
     log: log,
     reauthed: false,
+    reauthFail: null,
+    authDeleteFail: null,
+    failAuthDelete: function(code, times){ window.__fake.authDeleteFail = { code: code, left: times==null ? 1 : times }; },
     getDoc: function(path){ return Object.prototype.hasOwnProperty.call(store, path) ? clone(store[path]) : null; },
     setDoc: function(path, obj){ store[path] = clone(obj); persist(); },
     hasDoc: function(path){ return Object.prototype.hasOwnProperty.call(store, path); },

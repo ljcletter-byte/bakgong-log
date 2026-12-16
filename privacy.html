@@ -3,77 +3,182 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
 <title>박동일지 - 개인정보처리방침</title>
 <style>
-body{
-  background:#f7f9fc;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,system-ui,sans-serif;
-  max-width:680px;margin:0 auto;padding:48px 24px 100px;line-height:1.75;
+:root{
+  --bg:#f7f9fc;--tx:#111827;--tx2:#374151;--tx3:#4b5563;--line:#cfd8e3;--card:#ffffff;--card-line:#e4eaf0;
+  --green:#047857;--link:#1d4ed8;--note-bg:#f0fdf4;--note-line:#bbf7d0;
 }
-h1{font-weight:800;color:#047857;font-size:30px;margin-bottom:4px;}
-.sub{color:#4b5563;font-size:13px;margin-bottom:36px;}
-h2{font-weight:700;font-size:19px;margin-top:36px;
-  padding-bottom:6px;border-bottom:1px dashed #cfd8e3;color:#111827;}
-p,li{font-size:15px;color:#374151;}
-ul{padding-left:20px;}
-li{margin-bottom:6px;}
-.box{background:#ffffff;border:1px solid #e4eaf0;border-radius:16px;padding:16px 18px;margin:14px 0;}
-.mono{font-size:13px;color:#4b5563;}
-a{color:#1d4ed8;}
-.back{display:inline-block;margin-bottom:24px;color:#4b5563;font-size:14px;text-decoration:none;}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#10151c;--tx:#eef2f6;--tx2:#d3dae3;--tx3:#aeb8c4;--line:#334155;--card:#18202a;--card-line:#2a3645;
+    --green:#34d399;--link:#8ab4ff;--note-bg:#10241b;--note-line:#1f5a3f;}
+}
+/* iPhone 의 '글자 크기' 설정을 따라가요 */
+@supports (-webkit-touch-callout:none){html{font:-apple-system-body;}}
+body{
+  background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,system-ui,sans-serif;
+  max-width:42.5rem;margin:0 auto;padding:2.5rem 1.4rem 6rem;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere;
+}
+h1{font-weight:800;color:var(--green);font-size:1.75rem;margin:0 0 .25rem;}
+.sub{color:var(--tx3);font-size:.85rem;margin-bottom:1.6rem;}
+h2{font-weight:700;font-size:1.15rem;margin:2.2rem 0 .6rem;padding-bottom:.4rem;border-bottom:1px dashed var(--line);color:var(--tx);}
+h3{font-weight:700;font-size:1rem;margin:0 0 .35rem;color:var(--tx);}
+p,li{font-size:.95rem;color:var(--tx2);margin:.4rem 0;}
+ul{padding-left:1.2rem;margin:.4rem 0;}
+li{margin-bottom:.35rem;}
+.box{background:var(--card);border:1px solid var(--card-line);border-radius:1rem;padding:.9rem 1.1rem;margin:.9rem 0;}
+.box p,.box ul{margin:.3rem 0;}
+.note{background:var(--note-bg);border:1px solid var(--note-line);border-radius:1rem;padding:.9rem 1.1rem;margin:1rem 0;}
+.note h2{margin:0 0 .4rem;padding:0;border:0;font-size:1rem;}
+.mono{font-size:.85rem;color:var(--tx3);}
+a{color:var(--link);}
+.back{display:inline-flex;align-items:center;min-height:2.75rem;margin-bottom:.8rem;color:var(--tx3);font-size:.9rem;text-decoration:none;}
+.k{font-weight:700;color:var(--tx);}
 </style>
 </head>
 <body>
 
 <a href="./index.html" class="back">← 박동일지로 돌아가기</a>
+<main>
 <h1>개인정보처리방침</h1>
-<div class="sub">시행일자: 2026년 11월 22일</div>
+<div class="sub">시행일자: 2026년 12월 16일 (이전: 2026년 11월 22일)</div>
 
-<p>'박동일지'(이하 '앱')는 이용자의 운동 기록을 관리하기 위한 개인용 웹 애플리케이션입니다. 이 방침은 앱을 이용하며 수집되는 정보와 그 처리 방식을 설명합니다.</p>
+<p>'박동일지'(이하 '앱')는 한 사람이 운영하는 개인용 운동·몸 기록 앱입니다. 이 방침은 앱이 어떤 정보를 모으고, 어디에 쓰고, 누구에게 맡기고, 어떻게 지울 수 있는지 설명합니다. 앱은 의료기기가 아니며 진단·치료를 대신하지 않습니다. 통증이나 어지럼증이 있으면 운동을 멈추고 전문가와 상담하세요.</p>
 
-<h2>1. 수집하는 정보</h2>
-<div class="box">
-  <p style="margin:0 0 8px;"><b>Google 계정 정보</b> — 로그인 시 Google로부터 이메일 주소, 이름을 전달받습니다.</p>
-  <p style="margin:0 0 8px;"><b>운동 기록 정보</b> — 직접 입력하신 날짜, 시간, 심박수, 거리, 칼로리, 체감강도(RPE), 메모, 근력 운동의 종목과 세트별 횟수, ‘쉬는 날’ 표시 등입니다.</p>
-  <p style="margin:0 0 8px;"><b>신체 정보</b> — 직접 입력하신 키, 몸무게, 허리둘레, 안정시 심박수와 (선택 입력한) 나이·성별입니다. 이 정보는 BMI·허리-신장비 계산 등 개인 기록 목적으로만 사용되며, 의료적 진단에 사용되지 않습니다.</p>
-<p style="margin:0;"><b>건강 앱 파일에서 가져온 몸무게(선택)</b> — ‘체중 가져오기’에서 이용자가 직접 고른 건강 앱 내보내기 파일(내보내기.zip·내보내기.xml, 영어 설정이면 export.zip·export.xml)이나 붙여 넣은 목록은 이용자의 기기 안에서만 읽으며, 서버로 전송하거나 저장하지 않습니다. 그중 이용자가 미리보기에서 확인하고 ‘가져오기’를 누른 날짜별 몸무게(kg)만 몸 기록으로 저장됩니다. 심박수·걸음 수 등 파일 속 다른 항목은 사용하지도, 저장하지도 않습니다.</p>
+<div class="note">
+  <h2>한눈에 보기</h2>
+  <ul>
+    <li>운동·몸 기록은 건강에 관한 정보라서, 로그인 뒤 처음 쓸 때 <b>별도 화면에서 동의</b>를 받습니다.</li>
+    <li>기록은 구글 Firebase 서버에 저장되고, 서버가 <b>국외</b>에 있을 수 있습니다.</li>
+    <li>‘AI 코칭’은 이용자가 직접 API 키를 넣어 켠 경우에만, 최근 운동 10개의 요약이 이용자의 기기에서 <b>Anthropic(미국)</b>으로 보내집니다.</li>
+    <li>설정에서 ‘모든 데이터 삭제’와 ‘계정 삭제’를 직접 할 수 있습니다.</li>
+    <li>광고·판매·이용자 분석에는 쓰지 않습니다. 만 14세 미만은 이용할 수 없습니다.</li>
+  </ul>
 </div>
-<p>위치 정보, 결제 정보 등은 수집하지 않습니다.</p>
 
-<h2>2. 수집 목적</h2>
+<h2 id="collect">1. 모으는 정보</h2>
+<div class="box">
+  <p><span class="k">로그인 정보</span> — 구글 로그인 때 구글이 알려 주는 이메일·이름 등 기본 정보와 계정 고유번호입니다. 로그인 처리는 Google Firebase 인증이 맡고, 앱 화면에서는 설정에 이메일만 보여 줍니다.</p>
+  <p><span class="k">운동 기록</span> — 직접 입력한 날짜, 시작·끝 시간, 운동 종류, 운동 시간, 평균·최고 심박수, 칼로리, 거리·속도, 체감 강도, 메모, 훌라후프 정보(후프 무게·둘레·방향·최장 연속·떨어뜨린 횟수·불편감), 근력 운동의 종목과 세트별 횟수, ‘쉬는 날’ 표시입니다.</p>
+  <p><span class="k">몸 기록과 설정</span> — 직접 입력한 몸무게, 허리둘레, 안정시 심박수, 키, 나이·성별(입력한 경우), 몸무게 목표(줄이기·유지·늘리기), 주로 하는 운동, 운동 목표 같은 설정입니다. 이 정보는 BMI·운동 강도 계산 같은 개인 기록용으로만 쓰이며 의료적 진단에 쓰이지 않습니다.</p>
+  <p><span class="k">동의 기록</span> — 건강정보 수집·이용에 동의한 시각과 동의 내용의 버전 번호입니다.</p>
+  <p><span class="k">건강 앱 파일(선택)</span> — ‘체중 가져오기’에서 이용자가 직접 고른 건강 앱 내보내기 파일이나 붙여 넣은 목록은 이용자의 기기 안에서만 읽고 서버로 보내지 않습니다. 미리보기에서 확인하고 ‘가져오기’를 누른 날짜별 몸무게(kg)만 몸 기록으로 저장하고, 심박수·걸음 수 등 다른 항목은 쓰지도 저장하지도 않습니다.</p>
+</div>
+<p>위치, 결제 정보, 연락처, 사진·영상, 광고 식별자는 모으지 않습니다. 광고·분석(통계) 도구도 쓰지 않습니다. 다만 앱 파일을 내려 주는 GitHub Pages와 구글은 서비스 운영을 위해 접속 기록(IP 주소 등)을 자체적으로 남길 수 있습니다.</p>
+
+<h3 style="margin-top:1.2rem;">이 기기(브라우저)에만 남는 정보</h3>
 <ul>
-  <li>본인 확인 및 로그인 유지</li>
-  <li>운동 기록 저장과 통계·추이 분석 제공</li>
-  <li>컴퓨터·스마트폰 등 여러 기기 간 동일한 기록 동기화</li>
+  <li>서버에 아직 보내지 못한 변경(기록 내용 포함): 서버에 저장되면 지워집니다.</li>
+  <li>AI 코칭용 API 키(직접 넣은 경우): 이 브라우저에만 저장하고 서버에 올리지 않습니다. 설정에서 키를 비우고 저장하면 지워집니다.</li>
+  <li>화면 설정(어둡게 보기, 운동 전후 가이드 펼침 여부)과 소개 화면을 봤다는 표시.</li>
+  <li>로그인 상태(Firebase가 브라우저에 보관).</li>
+</ul>
+<p>이 항목들은 브라우저의 사이트 데이터 삭제로 지울 수 있고, 앱의 ‘계정 삭제’를 하면 저장하지 못한 변경과 API 키를 앱이 함께 지웁니다.</p>
+
+<h2 id="purpose">2. 이용 목적</h2>
+<ul>
+  <li>본인 확인과 로그인 유지</li>
+  <li>운동·몸 기록 저장, 그래프·통계·코치 문구 제공(코치 문구는 앱 안의 규칙으로 계산합니다)</li>
+  <li>여러 기기에서 같은 기록 보기</li>
+  <li>(선택) AI 코칭 문장 만들기</li>
+</ul>
+<p>광고, 판매, 이용자 분석(프로파일링)에는 쓰지 않습니다.</p>
+
+<h2 id="consent">3. 건강정보 별도 동의</h2>
+<p>운동·몸 기록은 건강에 관한 정보(민감정보)입니다. 그래서 로그인 뒤 처음 쓸 때 다른 안내와 섞지 않고 별도 화면에서 ‘건강정보 수집·이용 동의’와 ‘만 14세 이상 확인’을 필수로 받습니다. 동의하지 않으면 앱을 쓸 수 없고, 그 경우 기록은 저장되지 않습니다. 동의한 뒤에도 ‘계정 삭제’로 언제든 철회할 수 있습니다. 모으는 정보·목적·맡기는 곳이 크게 바뀌면 다시 동의를 받습니다.</p>
+
+<h2 id="third">4. 맡기는 곳과 국외 전송</h2>
+<p>수집한 정보는 제3자에게 판매하거나 공유하지 않습니다. 다만 앱을 운영하기 위해 아래 업체를 이용합니다.</p>
+<div class="box">
+  <h3>Google LLC — Firebase 인증·Cloud Firestore</h3>
+  <ul>
+    <li>맡기는 일: 로그인, 기록 저장·보관</li>
+    <li>보내는 정보: 위 1의 로그인 정보, 운동 기록, 몸 기록과 설정, 동의 기록</li>
+    <li>보내는 때와 방법: 로그인할 때, 기록을 저장하거나 불러올 때 인터넷(HTTPS)으로 전송</li>
+    <li>서버 위치: <b>국외(미국 등)일 수 있으며, 정확한 위치는 확인하지 못했습니다.</b></li>
+    <li>보관 기간: 이용자가 지울 때까지(아래 5)</li>
+  </ul>
+</div>
+<div class="box">
+  <h3>GitHub, Inc. — GitHub Pages</h3>
+  <ul>
+    <li>맡기는 일: 앱 파일(화면·코드)을 내려 줌</li>
+    <li>이용자의 기록은 GitHub로 보내지지 않습니다. 접속 기록(IP 주소 등)은 GitHub가 남길 수 있습니다.</li>
+  </ul>
+</div>
+<div class="box">
+  <h3>Anthropic, PBC(미국) — AI 코칭(선택)</h3>
+  <ul>
+    <li>이용자가 설정에 본인의 API 키를 넣고 ‘AI 코칭 문장 만들기’를 누를 때만 쓰입니다. 키를 넣지 않으면 아무것도 보내지지 않습니다.</li>
+    <li>보내는 정보: 최근 유산소 운동 10개의 날짜·종류·운동 시간·평균 심박수·거리·후프 무게·최장 연속 시간·체감 강도. 이름·이메일·몸무게·허리둘레·키·나이·메모는 보내지 않습니다.</li>
+    <li>보내는 방법: 이용자의 기기에서 인터넷으로 Anthropic에 직접 전송합니다. 앱 운영자의 서버를 거치지 않습니다.</li>
+    <li>이용자 본인의 키와 계정으로 처리되므로 Anthropic의 약관과 개인정보 정책이 적용되며, 보관 기간은 확인하지 못했습니다.</li>
+  </ul>
+</div>
+<p>국외 전송을 원하지 않으면 앱을 쓰지 않거나 계정을 삭제할 수 있습니다. 앱 특성상 서버 저장 없이는 기록을 보관할 수 없습니다.</p>
+
+<h2 id="keep">5. 보관 기간과 삭제</h2>
+<p>이용자가 지울 때까지 보관합니다. 지우는 방법은 세 가지입니다.</p>
+<ul>
+  <li><b>기록 하나 지우기</b> — 지난 기록에서 해당 기록을 열어 삭제합니다.</li>
+  <li><b>모든 데이터 삭제</b> — 설정 → ‘모든 데이터 삭제’. 운동·몸 기록과 설정(동의 기록 포함)을 지웁니다. 계속 쓰려면 다시 동의해야 합니다.</li>
+  <li><b>계정 삭제</b> — 설정 → ‘계정 삭제’. 구글 본인 확인을 한 번 거친 뒤 서버의 모든 기록과 Firebase 로그인 정보(이메일·이름 등)를 지우고, 이 기기에 남은 저장하지 못한 변경과 API 키도 지웁니다. 이용자의 구글 계정 자체는 지워지지 않습니다.</li>
+</ul>
+<p><b>알아 두실 점</b></p>
+<ul>
+  <li>현재 서버 설정에서는 기록 문서를 통째로 없애지 못하고 ‘빈 기록’으로 바꿔 둘 수 있습니다. 이때 내용은 비어 있고 로그인 정보는 삭제됩니다.</li>
+  <li>구글·GitHub·Anthropic이 자체 정책에 따라 백업이나 접속 기록을 일정 기간 보관할 수 있으며, 그 기간은 확인하지 못했습니다.</li>
+  <li>CSV·JSON으로 내려받은 파일은 이용자의 기기에 있으므로 앱이 지울 수 없습니다.</li>
+  <li>구글 계정에서 이 앱의 접근 권한을 해제하려면 구글 계정 설정 → 보안 → 타사 앱 및 서비스에서 할 수 있습니다.</li>
 </ul>
 
-<h2>3. 저장 위치 및 보관 기간</h2>
-<p>모든 데이터는 <span class="mono">Google Firebase(Cloud Firestore)</span>의 서울 리전 서버에 저장됩니다. 데이터는 이용자가 직접 삭제하거나 계정을 삭제할 때까지 보관되며, 앱 설정 화면에서 언제든 직접 삭제할 수 있습니다.</p>
-
-<h2>4. 제3자 제공</h2>
-<p>수집된 정보는 <b>제3자에게 판매되거나 공유되지 않습니다.</b> 다만 앱 구동을 위해 아래 인프라 제공업체를 이용하며, 이 업체들의 자체 개인정보처리방침이 함께 적용될 수 있습니다.</p>
+<h2 id="rights">6. 이용자의 권리와 행사 방법</h2>
 <ul>
-  <li>Google Firebase (인증 및 데이터 저장)</li>
-  <li>GitHub Pages (앱 호스팅)</li>
+  <li>열람·정정·삭제: 지난 기록과 설정 화면에서 직접 합니다.</li>
+  <li>내려받기: 설정 → 데이터에서 CSV·JSON 백업으로 내보낼 수 있습니다.</li>
+  <li>동의 철회·처리 중단: 설정 → ‘계정 삭제’.</li>
+  <li>앱에서 할 수 없는 요청은 아래 9의 연락처로 알려 주세요.</li>
 </ul>
 
-<h2>5. 이용자의 권리</h2>
-<p>이용자는 언제든지 다음을 직접 수행할 수 있습니다.</p>
+<h2 id="age">7. 만 14세 미만</h2>
+<p>만 14세 미만은 이용할 수 없습니다. 처음 쓸 때 ‘만 14세 이상’ 확인을 받으며, 법정대리인 동의 절차는 두지 않았습니다.</p>
+
+<h2 id="safe">8. 안전성 확보 조치</h2>
 <ul>
-  <li>본인이 입력한 모든 기록의 열람·수정·삭제 (히스토리 화면에서)</li>
-  <li>계정에 저장된 전체 데이터 일괄 삭제 (설정 화면 → "모든 데이터 삭제")</li>
-  <li>로그아웃 및 Google 계정 자체의 접근 권한 해제 (Google 계정 설정에서 가능)</li>
+  <li>서버 접근 규칙으로, 본인 계정으로 로그인한 경우에만 본인의 기록을 읽고 쓸 수 있게 제한합니다.</li>
+  <li>서버(Firebase 콘솔) 관리 권한은 앱 운영자 한 사람에게만 있습니다.</li>
+  <li>앱과 서버 사이는 HTTPS로 통신합니다.</li>
+  <li>API 키는 이용자의 브라우저에만 저장하고 서버에 올리지 않습니다.</li>
 </ul>
 
-<h2>6. 안전성 확보 조치</h2>
-<p>데이터베이스 접근 규칙을 통해 본인 계정으로 로그인한 경우에만 본인의 기록에 접근할 수 있도록 제한하고 있습니다.</p>
+<h2 id="contact">9. 개인정보 보호책임자와 문의</h2>
+<p>앱 운영자가 개인정보 보호책임자를 겸합니다. 문의는 GitHub 저장소의 이슈로 남겨 주세요.</p>
+<p><a href="https://github.com/ljcletter-byte/bakgong-log/issues" target="_blank" rel="noopener">https://github.com/ljcletter-byte/bakgong-log/issues</a></p>
+<p>이슈는 누구나 볼 수 있으니 <b>건강 기록이나 개인정보는 적지 마세요.</b> 처리 결과는 같은 이슈에 답글로 알려 드립니다.</p>
 
-<h2>7. 문의</h2>
-<p>이 방침이나 개인정보 처리에 대해 궁금한 점이 있으면 앱 개발자에게 문의해 주세요.</p>
+<h2 id="remedy">10. 권리 침해를 겪었을 때</h2>
+<p>개인정보 침해로 도움이 필요하면 아래 기관에 문의할 수 있습니다.</p>
+<ul>
+  <li>개인정보침해신고센터: privacy.kisa.or.kr · 국번 없이 118</li>
+  <li>개인정보 분쟁조정위원회: kopico.go.kr · 1833-6972</li>
+  <li>대검찰청 사이버수사: spo.go.kr · 국번 없이 1301</li>
+  <li>경찰청 사이버수사국: ecrm.police.go.kr · 국번 없이 182</li>
+</ul>
 
-<h2>8. 방침 변경</h2>
-<p>이 방침은 서비스 개선에 따라 변경될 수 있으며, 변경 시 이 페이지에 갱신된 시행일자와 함께 게시됩니다.</p>
+<h2 id="change">11. 방침이 바뀔 때</h2>
+<p>방침이 바뀌면 이 페이지에 새 시행일자와 함께 게시합니다. 모으는 정보·목적·맡기는 곳이 크게 바뀌면 앱에서 다시 동의를 받습니다.</p>
+<p><b>2026년 12월 16일 바뀐 내용</b></p>
+<ul>
+  <li>건강정보 별도 동의와 만 14세 이상 확인을 추가했습니다.</li>
+  <li>AI 코칭(Anthropic)과 국외 전송 안내, 이 기기에 남는 정보 안내를 추가했습니다.</li>
+  <li>‘계정 삭제’를 추가했습니다.</li>
+  <li>확인하지 못한 서버 위치(‘서울 리전’) 표현을 뺐습니다.</li>
+  <li>문의처와 권리 침해 구제 기관을 적었습니다.</li>
+</ul>
+</main>
 
-<div style="margin-top:48px;"><a href="./index.html" class="back">← 박동일지로 돌아가기</a></div>
+<div style="margin-top:3rem;"><a href="./index.html" class="back">← 박동일지로 돌아가기</a></div>
 
 </body>
 </html>

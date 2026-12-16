@@ -485,8 +485,9 @@ svg text{font-variant-numeric:tabular-nums;}
   color:var(--red-tx);font-size:var(--fs-2);font-weight:600;cursor:pointer;}
 
 /* 로그인 화면 */
-.login-screen{position:fixed;inset:0;background:var(--surface);z-index:80;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;}
+.login-screen{position:fixed;inset:0;background:var(--surface);z-index:80;overflow-y:auto;
+  display:flex;flex-direction:column;align-items:center;padding:32px;}
+.login-inner{width:100%;max-width:320px;margin:auto 0;display:flex;flex-direction:column;align-items:center;}   /* 짧으면 가운데, 길면 스크롤 */
 .login-screen.hide{display:none;}
 .login-logo-mark{width:64px;height:64px;border-radius:var(--r-lg);background:var(--green-l);
   display:flex;align-items:center;justify-content:center;font-size:var(--fs-7);margin-bottom:16px;
@@ -499,14 +500,22 @@ svg text{font-variant-numeric:tabular-nums;}
   font-size:var(--fs-3);font-weight:600;cursor:pointer;box-shadow:var(--sh-sm);margin-bottom:20px;
   transition:box-shadow .15s;}
 .google-btn:hover{box-shadow:var(--sh-md);}
-.migrate-wrap{width:100%;max-width:320px;margin-bottom:12px;}
-.migrate-wrap summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;
-  font-size:var(--fs-2);font-weight:600;color:var(--text-dim);}
-.migrate-wrap summary::-webkit-details-marker{display:none;}
-.migrate-wrap summary::after{content:'▸';font-size:var(--fs-1);}
-.migrate-wrap[open] summary::after{content:'▾';}
-.migrate-wrap[open]{margin-bottom:20px;}
-.migrate-wrap[open] summary{margin-bottom:6px;}
+.login-demo{max-width:320px;margin-bottom:20px;}
+/* 건강정보 동의·첫 질문 화면 */
+.cs-lead{font-size:var(--fs-2);line-height:1.7;color:var(--text);margin-bottom:14px;}
+.cs-card{border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:12px;overflow:hidden;}
+.cs-item{padding:10px 12px;border-bottom:1px solid var(--border);}
+.cs-item:last-child{border-bottom:none;}
+.cs-h{font-size:var(--fs-1);font-weight:700;color:var(--text-faint);margin-bottom:2px;}
+.cs-p{font-size:var(--fs-2);line-height:1.6;color:var(--text);margin:0;}
+.cs-fine{font-size:var(--fs-1);line-height:1.6;color:var(--text-dim);margin:0 0 12px;}
+.fq-q{font-size:var(--fs-3);font-weight:700;color:var(--text);margin:18px 0 8px;}
+.fq-hint{font-size:var(--fs-1);color:var(--text-dim);line-height:1.5;margin:-4px 0 10px;}
+/* 둘러보기 안내줄 */
+.demo-banner{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--green-l);color:var(--green-tx);
+  font-size:var(--fs-1);line-height:1.5;padding:6px 16px;}
+.demo-banner.show{display:flex;}
+.demo-banner button{min-height:44px;padding:0 14px;border-radius:var(--r-sm);border:1.5px solid var(--green);background:var(--surface);color:var(--green-tx);font-size:var(--fs-2);font-weight:700;cursor:pointer;white-space:nowrap;}
 .link-row{display:flex;align-items:center;min-height:44px;font-size:var(--fs-2);font-weight:600;color:var(--green-tx);text-decoration:none;margin-bottom:6px;}
 .link-row.center{justify-content:center;}
 /* 체크칸 한 줄: 글자까지 눌러도 켜지고, 누르는 높이는 44px 이상 */
@@ -636,22 +645,19 @@ svg text{font-variant-numeric:tabular-nums;}
 
 <!-- 로그인 -->
 <div class="login-screen" id="login-screen">
+ <div class="login-inner">
   <div class="login-logo-mark"><svg viewBox="0 0 64 64" width="42" height="42" aria-hidden="true"><circle cx="32" cy="32" r="20" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="7"/><path d="M32 12A20 20 0 1 1 14.68 22" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></svg></div>
   <div class="login-title">박동일지</div>
-  <div class="login-subtitle">매일의 운동과 몸의 변화를<br>차곡차곡 기록해요</div>
+  <div class="login-subtitle">운동과 몸의 변화를 기록하고<br>한눈에 돌아보는 일지예요</div>
   <button class="google-btn" onclick="plSignInGoogle()">
     <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.707A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.707V4.961H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.039l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.96L3.964 7.293C4.672 5.163 6.656 3.58 9 3.58z"/></svg>
     Google로 로그인
   </button>
-  <details class="migrate-wrap">
-    <summary>예전 동기화 코드가 있나요?</summary>
-    <label class="form-lbl" for="pl-migrate-code">이전 동기화 코드</label>
-    <input class="form-input" type="text" id="pl-migrate-code" placeholder="이전 코드를 입력하세요" style="text-transform:lowercase;" autocapitalize="off" autocomplete="off" spellcheck="false">
-  </details>
-  <div class="login-footer">
-    로그인하면 <a href="./privacy.html" target="_blank" style="color:var(--green-tx);">개인정보처리방침</a>에 동의하는 것으로 간주됩니다.
-  </div>
+  <button type="button" class="btn-secondary login-demo" onclick="plEnterDemo()">로그인 없이 둘러보기</button>
+  <div class="login-footer">로그인하면 건강정보 수집·이용에 동의하는지 한 번 물어봐요.</div>
+  <a class="link-row center" href="./privacy.html" target="_blank" rel="noopener">개인정보처리방침 보기</a>
   <div class="login-err" id="pl-sync-error" role="alert">로그인에 실패했어요. 다시 시도해주세요.</div>
+ </div>
 </div>
 
 <!-- 스피너 -->
@@ -660,6 +666,10 @@ svg text{font-variant-numeric:tabular-nums;}
 <div class="app">
   <!-- 스토리지 배너 -->
   <div class="storage-banner" id="pl-storage-banner" role="status"></div>
+  <div class="demo-banner" id="pl-demo-banner" role="status">
+    <span>둘러보기 중이에요. 예시 기록이고, 저장되지 않아요.</span>
+    <button type="button" onclick="plExitDemo()">로그인하고 시작하기</button>
+  </div>
 
   <!-- 탑바 -->
   <div class="topbar">
@@ -891,6 +901,10 @@ svg text{font-variant-numeric:tabular-nums;}
     <div class="form-group"><label class="form-lbl" for="s-gender">성별 <span class="lbl-hint">(칼로리 추정용 · 선택)</span></label>
       <select class="form-input" id="s-gender"><option value="">선택 안 함</option><option value="M">남성</option><option value="F">여성</option></select></div>
     <div class="calc-hint" style="margin-bottom:10px;">나이를 입력하면 이론적 최대심박수(220-나이)를 참고로 보여 드리고, 평균 심박수로 운동 강도(낮음·보통·높음)도 색으로 알려 드려요.</div>
+    <div class="form-group"><label class="form-lbl" for="s-main-type">주로 하는 운동 <span class="lbl-hint">(선택)</span></label>
+      <select class="form-input" id="s-main-type"><option value="">정하지 않음</option></select></div>
+    <div class="form-group"><label class="form-lbl" for="s-body-goal">몸무게 목표 <span class="lbl-hint">(선택)</span></label>
+      <select class="form-input" id="s-body-goal"><option value="">정하지 않음</option><option value="lose">줄이고 싶어요</option><option value="keep">지금을 유지하고 싶어요</option><option value="gain">늘리고 싶어요</option></select></div>
     <div class="sec-label">목표</div>
     <div class="form-row">
       <div><label class="form-lbl" for="s-daily-min">일일 목표 (분)</label><input class="form-input" type="number" id="s-daily-min" step="5"></div>
@@ -929,7 +943,17 @@ svg text{font-variant-numeric:tabular-nums;}
     <div style="font-size:var(--fs-1);color:var(--text-faint);margin-bottom:8px;">삭제 전 백업을 추천해요. JSON 백업은 ‘가져오기’로 다시 넣을 수 있어요(CSV는 엑셀용이라 가져올 수 없어요).</div>
     <div id="pl-usage-line" style="font-size:var(--fs-1);color:var(--text-faint);margin-bottom:14px;"></div>
     <button type="button" class="btn-secondary" id="pl-del-samples-btn" style="display:none;margin-bottom:14px;" onclick="plDeleteSamples()">예시 기록 모두 지우기</button>
+    <details class="bi-paste" id="pl-migrate-wrap">
+      <summary>예전 동기화 코드로 가져오기</summary>
+      <div class="bi-note">옛 버전(2026년 11월 이전)에서 동기화 코드로 쓰던 기록을 가져와요. 서버 설정에 따라 가져오지 못할 수 있어요.</div>
+      <label class="form-lbl" for="pl-migrate-code">예전 동기화 코드</label>
+      <input class="form-input" type="text" id="pl-migrate-code" placeholder="예전 코드를 입력하세요" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn-secondary" onclick="plMigrateFromSettings()">가져오기</button>
+    </details>
     <div id="pl-delete-account-zone"></div>
+    <div class="sec-label">계정 삭제</div>
+    <div class="calc-hint">기록을 모두 지우고, 이 앱의 로그인 정보까지 지워요(구글 계정 자체는 그대로예요). 되돌릴 수 없으니 먼저 위에서 JSON으로 백업해 두세요.</div>
+    <div id="pl-close-account-zone"></div>
   </div>
 
   <!-- 몸무게 오버레이 -->
@@ -952,6 +976,45 @@ svg text{font-variant-numeric:tabular-nums;}
     <div class="ov-hdr"><div class="ov-title" id="pl-bimport-title">체중 가져오기</div><button class="ov-close" onclick="plCloseBodyImport()" aria-label="닫기">×</button></div>
     <input type="file" id="pl-bi-file" class="vis-hide" onchange="plBiFileChosen(this)" aria-label="건강 앱 내보내기 파일 고르기">
     <div id="pl-bi-body"></div>
+  </div>
+
+  <!-- 건강정보 수집·이용 동의 오버레이(닫기 없음: 동의하거나, 동의하지 않고 나가기) -->
+  <div class="overlay" id="pl-consent-overlay" role="dialog" aria-modal="true" aria-labelledby="pl-consent-title">
+    <div class="ov-hdr"><div class="ov-title" id="pl-consent-title">건강정보 수집·이용 동의</div></div>
+    <div class="cs-lead">박동일지는 운동·몸 기록을 모아 변화를 보여 드리는 앱이에요. 운동·몸 기록은 건강에 관한 정보라서, 쓰기 전에 아래 내용을 확인하고 동의해 주세요.</div>
+    <div class="cs-card">
+      <div class="cs-item"><div class="cs-h">모으는 정보</div><p class="cs-p">운동 기록(날짜·종류·시간·심박수·칼로리·거리·체감 강도·메모), 몸 기록(몸무게·허리둘레·안정시 심박수), 키·나이·성별(적은 것만), 로그인에 쓰는 구글 계정의 이메일·이름</p></div>
+      <div class="cs-item"><div class="cs-h">쓰는 곳</div><p class="cs-p">내 기록을 저장하고, 그래프·통계·코치 문구로 보여 주고, 여러 기기에서 같은 기록을 보기 위해서만 써요. 광고나 판매에는 쓰지 않아요.</p></div>
+      <div class="cs-item"><div class="cs-h">보관하는 기간</div><p class="cs-p">내가 지울 때까지 구글 Firebase 서버에 저장돼요. 설정에서 ‘모든 데이터 삭제’나 ‘계정 삭제’로 언제든 지울 수 있어요.</p></div>
+      <div class="cs-item"><div class="cs-h">맡기는 곳·보내는 곳</div><p class="cs-p">저장과 로그인은 구글(Firebase)에 맡겨요(국외 서버일 수 있어요). ‘AI 코칭’은 내가 설정에서 직접 API 키를 넣어 켠 경우에만, 최근 운동 10개의 요약(날짜·종류·시간·심박수·거리·후프 무게·최장 연속·체감 강도)이 내 폰에서 Anthropic(미국)으로 보내져요.</p></div>
+      <div class="cs-item"><div class="cs-h">동의하지 않으면</div><p class="cs-p">이 앱은 건강 기록을 모으는 앱이라서 쓸 수 없어요. 동의한 뒤에도 ‘계정 삭제’로 언제든 철회할 수 있어요.</p></div>
+    </div>
+    <p class="cs-fine">이 앱은 의료기기가 아니에요. 진단·치료를 대신하지 않고, 통증·어지럼증이 있으면 쉬고 전문가와 상담하세요.</p>
+    <label class="bi-check"><input type="checkbox" id="pl-consent-c1"><span>(필수) 건강정보 수집·이용에 동의합니다</span></label>
+    <label class="bi-check"><input type="checkbox" id="pl-consent-c2"><span>(필수) 만 14세 이상입니다</span></label>
+    <div class="form-error" id="pl-consent-err" role="alert">두 가지에 모두 체크해 주세요.</div>
+    <button type="button" class="btn-primary" onclick="plAcceptConsent()">동의하고 시작하기</button>
+    <button type="button" class="btn-secondary" onclick="plDeclineConsent()">동의하지 않고 나가기</button>
+    <a class="link-row center" href="./privacy.html" target="_blank" rel="noopener">개인정보처리방침 전체 보기</a>
+  </div>
+
+  <!-- 처음 쓰는 사람에게 묻는 세 가지 -->
+  <div class="overlay" id="pl-firstq-overlay" role="dialog" aria-modal="true" aria-labelledby="pl-firstq-title">
+    <div class="ov-hdr"><div class="ov-title" id="pl-firstq-title">나에게 맞게 맞춰요</div></div>
+    <div class="cs-lead">세 가지만 알려 주세요. 모두 건너뛰어도 되고, 나중에 설정에서 바꿀 수 있어요.</div>
+    <div class="fq-q" id="pl-fq1">주로 어떤 운동을 하세요?</div>
+    <div class="chip-row" role="group" aria-labelledby="pl-fq1" id="pl-fq-type"></div>
+    <div class="fq-q" id="pl-fq2">몸무게는 어떻게 하고 싶으세요?</div>
+    <div class="chip-row" role="group" aria-labelledby="pl-fq2" id="pl-fq-goal"></div>
+    <div class="fq-q" id="pl-fq3">키와 나이 <span class="lbl-hint">(선택)</span></div>
+    <div class="fq-hint">적어 두면 BMI와 운동 강도(낮음·보통·높음)를 계산해 드려요. 이 정보는 내 기록과 같은 곳에 저장돼요.</div>
+    <div class="form-row">
+      <div><label class="form-lbl" for="fq-height">키 (cm)</label><input class="form-input" type="number" id="fq-height" step="0.1" placeholder="예: 170"></div>
+      <div><label class="form-lbl" for="fq-age">나이</label><input class="form-input" type="number" id="fq-age" placeholder="예: 35"></div>
+    </div>
+    <div class="form-error" id="pl-fq-err" role="alert"></div>
+    <button type="button" class="btn-primary" onclick="plFinishFirstQuestions(true)">시작하기</button>
+    <button type="button" class="btn-secondary" onclick="plFinishFirstQuestions(false)">나중에 할게요</button>
   </div>
 
   <!-- JSON 가져오기 오버레이 -->
@@ -1068,7 +1131,7 @@ function plGetFilteredWorkouts(){
     return true;
   });
 }
-const PL_DEFAULT_SETTINGS = { dailyGoal:30, monthlyGoalDays:12, weeklyGoalMin:150, monthlyGoalKm:50, monthlyGoalMin:600, strengthWeekly:2, heightCm:null, age:null, gender:null };
+const PL_DEFAULT_SETTINGS = { dailyGoal:30, monthlyGoalDays:12, weeklyGoalMin:150, monthlyGoalKm:50, monthlyGoalMin:600, strengthWeekly:2, heightCm:null, age:null, gender:null, mainType:null, bodyGoal:null };
 let PL_SETTINGS = Object.assign({}, PL_DEFAULT_SETTINGS);
 
 function plPad(n){ return n<10 ? '0'+n : ''+n; }
@@ -1082,6 +1145,7 @@ function plAvg(arr){ return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0
 function plHasNum(v){ return typeof v==='number' && isFinite(v); }
 
 async function plSeedWeek(){
+  if(plDemoGuard()) return;
   const memos = ['컨디션 좋았음', '', '', '다리가 조금 무거웠음', '허리가 조금 뻐근했음', '', '가볍게 마무리'];
   const weight = plLatestWeight() || 60;
   const sample = [];
@@ -1152,6 +1216,7 @@ async function plSeedWeek(){
 }
 
 async function plDeleteSamples(){
+  if(plDemoGuard()) return;
   const n = PL_ALL.filter(function(w){ return w.sample; }).length;
   if(!n){ plToast('지울 예시 기록이 없어요'); return; }
   const flushP = plCommit({ t:'delSamples' });
@@ -1364,6 +1429,7 @@ function plImportMsg(code){
 }
 
 function plOpenImport(){
+  if(plDemoGuard()) return;
   if(!PL_LOADED || PL_LOAD_FAILED){ plToast('기록을 아직 불러오지 못했어요. 잠시 뒤에 다시 눌러주세요'); return; }
   PL_IMPORT = { stage:'start', msg:'', file:'', parsed:null, plan:null };
   plCloseSettings();
@@ -1516,7 +1582,19 @@ function plExportCSV(){
   plToast('CSV로 내보냈어요');
 }
 
+// 서버의 내 기록 문서를 지워요. 보안 규칙이 문서 삭제를 막으면 빈 기록으로 덮어써서 비워요(현재 규칙은 삭제를 막아요). 실패하면 오류를 던져요.
+async function plWipeServerData(uid){
+  const ref = plDb.collection('logs').doc(uid);
+  try{
+    await plWithTimeout(ref.delete(), PL_NET_TIMEOUT_MS);
+  }catch(e1){
+    if(e1 && e1.code==='timeout') throw e1;
+    await plWithTimeout(ref.set({ workoutsJson:'[]', bodyLogsJson:'[]', updatedAt: Date.now() }), PL_NET_TIMEOUT_MS);
+  }
+}
+
 async function plDeleteAllData(){
+  if(plDemoGuard()) return;
   const uid = PL_SYNC_CODE;
   if(!uid) return;
   const savedPending = PL_PENDING;
@@ -1524,20 +1602,14 @@ async function plDeleteAllData(){
     if(PL_FLUSHING){ await PL_FLUSHING; }          // 저장 중인 작업이 있으면 끝날 때까지 기다림
     PL_PENDING = [];
     plSavePending();
-    const ref = plDb.collection('logs').doc(uid);
-    try{
-      await plWithTimeout(ref.delete(), PL_NET_TIMEOUT_MS);
-    }catch(e1){
-      if(e1 && e1.code==='timeout') throw e1;
-      // 보안 규칙이 문서 삭제를 막는 경우에는 빈 기록으로 덮어써서 지워요
-      await plWithTimeout(ref.set({ workoutsJson:'[]', bodyLogsJson:'[]', updatedAt: Date.now() }), PL_NET_TIMEOUT_MS);
-    }
+    await plWipeServerData(uid);
     plResetState();                                 // 몸무게·목표 등 메모리에 남은 값도 함께 비움
     PL_LOADED = true;
     plCloseSettings();
     plRenderAll();
     plUpdateStorageBanner();
     plToast('모든 기록을 삭제했어요');
+    plMaybeShowConsent();                           // 동의 기록도 지워졌으니, 계속 쓰려면 다시 동의를 받아요(나가면 로그아웃)
   }catch(e){
     console.error('delete all failed', e);
     PL_PENDING = savedPending;
@@ -1549,15 +1621,25 @@ async function plDeleteAllData(){
 async function plMigrateFromCode(code){
   try{
     const oldDoc = await plDb.collection('logs').doc(code).get();
-    if(!oldDoc.exists || !oldDoc.data().workoutsJson) return;
+    if(!oldDoc.exists || !oldDoc.data().workoutsJson){ plToast('그 코드로 저장된 기록을 찾지 못했어요'); return; }
     const oldWorkouts = JSON.parse(oldDoc.data().workoutsJson);
     if(!Array.isArray(oldWorkouts)) throw new Error('bad data');
-    const ok = await plCommit({ t:'addMany', recs: oldWorkouts.filter(function(w){ return w && w.id && typeof w.date==='string'; }) });
+    const ok = await plCommit({ t:'addMany', recs: oldWorkouts.map(plImportCleanWorkout).filter(Boolean) });
     plToast(ok ? '이전 기록을 가져왔어요!' : '이전 기록을 가져왔어요. 서버 저장은 연결되면 자동으로 이어져요.');
   }catch(e){
     console.error('migration failed', e);
     plToast('이전 코드에서 데이터를 가져오지 못했어요.');
   }
+}
+
+async function plMigrateFromSettings(){
+  if(plDemoGuard()) return;
+  if(!PL_LOADED || PL_LOAD_FAILED){ plToast('기록을 아직 불러오지 못했어요. 잠시 뒤에 다시 눌러주세요'); return; }
+  const inp = document.getElementById('pl-migrate-code');
+  const code = plNormalizeCode(inp.value);
+  if(!code){ plToast('예전 동기화 코드를 입력해주세요'); return; }
+  inp.value = '';
+  await plMigrateFromCode(code);
 }
 
 async function plLoad(){
@@ -1591,17 +1673,12 @@ async function plLoad(){
   }
   if(stale){ if(!PL_SYNC_CODE) spinner.classList.add('hide'); return; }
   plUpdateStorageBanner();
-  const migrateCode = plNormalizeCode(document.getElementById('pl-migrate-code').value);
-  if(migrateCode && PL_LOADED){
-    document.getElementById('pl-migrate-code').value = '';
-    await plMigrateFromCode(migrateCode);
-  }
   const acctInfo = document.getElementById('pl-account-info');
   const user = firebase.auth().currentUser;
   if(acctInfo && user){ acctInfo.textContent = (user.email || '구글 계정') + '으로 로그인됨'; }   // 이메일은 설정 화면에서만 보여요(맨 위 머리글에는 보여주지 않음)
   plRenderAll();
   spinner.classList.add('hide');
-  plMaybeShowOnboarding();
+  if(!plMaybeShowConsent()) plAfterConsent();
   if(PL_LOADED && PL_PENDING.length){
     plToast('저장하지 못했던 변경 '+PL_PENDING.length+'건을 다시 저장하는 중이에요');
     plFlush().then(function(ok){ if(ok) plToast('저장하지 못했던 변경을 모두 저장했어요'); });
@@ -1641,8 +1718,10 @@ function plOnboardNext(){
 function plCloseOnboarding(){
   document.getElementById('pl-onboarding-overlay').classList.remove('open');
   try{ localStorage.setItem('pl-onboarding-seen', '1'); }catch(e){}
+  plMaybeAskFirstQuestions();
 }
 
+// 소개 화면을 띄웠으면 true
 function plMaybeShowOnboarding(){
   let seen = null;
   try{ seen = localStorage.getItem('pl-onboarding-seen'); }catch(e){}
@@ -1650,7 +1729,262 @@ function plMaybeShowOnboarding(){
     PL_ONBOARD_STEP = 0;
     plRenderOnboardSlide();
     document.getElementById('pl-onboarding-overlay').classList.add('open');
+    return true;
   }
+  return false;
+}
+
+/* ===============================================================
+   건강정보 동의 · 첫 질문 · 둘러보기 · 계정 삭제
+   =============================================================== */
+const PL_CONSENT_VERSION = 1;   // 동의 내용(모으는 정보·쓰는 곳·보관·맡기는 곳)이 크게 바뀌면 올려서 다시 받아요
+let PL_DEMO = false;            // 로그인 없이 둘러보는 중(예시 기록·저장 안 함)
+
+function plHasConsent(){
+  const c = PL_SETTINGS && PL_SETTINGS.consent;
+  return !!(c && typeof c==='object' && typeof c.v==='number' && c.v>=PL_CONSENT_VERSION);
+}
+
+// 동의 화면을 띄웠으면(이미 떠 있으면) true. 서버의 설정을 읽지 못한 상태(불러오기 실패)에서는 묻지 않아요:
+// 이미 동의한 사람에게 또 묻거나, 읽지 못한 설정을 덮어쓰는 일을 막으려고요.
+function plMaybeShowConsent(){
+  if(PL_DEMO || !PL_LOADED || PL_LOAD_FAILED || plHasConsent()) return false;
+  const ov = document.getElementById('pl-consent-overlay');
+  if(!ov.classList.contains('open')){
+    document.getElementById('pl-consent-c1').checked = false;
+    document.getElementById('pl-consent-c2').checked = false;
+    document.getElementById('pl-consent-err').classList.remove('show');
+    ov.classList.add('open');
+  }
+  return true;
+}
+
+// 동의가 끝났거나 이미 되어 있을 때: 소개 화면(처음 쓰는 기기) → 첫 질문(처음 쓰는 사람) 순서로 이어가요
+function plAfterConsent(){
+  if(!plMaybeShowOnboarding()) plMaybeAskFirstQuestions();
+}
+
+async function plAcceptConsent(){
+  const err = document.getElementById('pl-consent-err');
+  if(!document.getElementById('pl-consent-c1').checked || !document.getElementById('pl-consent-c2').checked){
+    err.classList.add('show');
+    return;
+  }
+  err.classList.remove('show');
+  if(!PL_LOADED || PL_LOAD_FAILED) return;
+  const flushP = plCommit({ t:'settings', value:{ consent:{ v:PL_CONSENT_VERSION, at:new Date().toISOString() } } });
+  document.getElementById('pl-consent-overlay').classList.remove('open');
+  plAfterConsent();
+  const ok = await flushP;
+  if(!ok) plToastWithAction('동의 내용을 아직 서버에 저장하지 못했어요. 연결되면 자동으로 저장해요', '지금 저장', plFlushNow, 6000);
+}
+
+async function plDeclineConsent(){
+  document.getElementById('pl-consent-overlay').classList.remove('open');
+  await plSignOut();
+  plToast('동의하지 않으면 박동일지를 쓸 수 없어요. 저장된 기록은 그대로 있어요');
+}
+
+// ── 첫 질문(처음 쓰는 사람에게 세 가지) ──
+let PL_FQ = { type:null, goal:null };
+const PL_FQ_GOALS = [['lose','줄이고 싶어요'],['keep','유지하고 싶어요'],['gain','늘리고 싶어요']];
+
+function plMaybeAskFirstQuestions(){
+  if(PL_DEMO || !PL_LOADED || PL_LOAD_FAILED) return false;
+  if(PL_SETTINGS.firstQ || PL_ALL.length>0 || PL_BODYLOGS.length>0) return false;   // 이미 답했거나, 이미 기록이 있는 사람에게는 묻지 않아요
+  const ov = document.getElementById('pl-firstq-overlay');
+  if(ov.classList.contains('open')) return true;
+  PL_FQ = { type:null, goal:null };
+  const chip = function(kind, v, label){
+    return '<button type="button" class="chip" data-fq="'+kind+'" data-v="'+v+'" aria-pressed="false" onclick="plFqPick(\''+kind+'\',\''+v+'\')">'+label+'</button>';
+  };
+  document.getElementById('pl-fq-type').innerHTML = PL_TYPES.map(function(t){ return chip('type', t, t); }).join('');
+  document.getElementById('pl-fq-goal').innerHTML = PL_FQ_GOALS.map(function(g){ return chip('goal', g[0], g[1]); }).join('');
+  document.getElementById('fq-height').value = '';
+  document.getElementById('fq-age').value = '';
+  document.getElementById('pl-fq-err').classList.remove('show');
+  ov.classList.add('open');
+  return true;
+}
+
+// 같은 칩을 다시 누르면 선택이 풀려요. 칩을 새로 그리지 않고 상태만 바꿔서 포커스가 유지돼요.
+function plFqPick(kind, v){
+  PL_FQ[kind] = (PL_FQ[kind]===v) ? null : v;
+  document.querySelectorAll('#pl-firstq-overlay .chip[data-fq="'+kind+'"]').forEach(function(c){
+    const on = c.getAttribute('data-v')===PL_FQ[kind];
+    c.classList.toggle('sel', on);
+    c.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+async function plFinishFirstQuestions(save){
+  const err = document.getElementById('pl-fq-err');
+  err.classList.remove('show');
+  const value = { firstQ:true };
+  if(save){
+    const h = parseFloat(document.getElementById('fq-height').value);
+    const a = parseFloat(document.getElementById('fq-age').value);
+    if(!isNaN(h) && (h<50 || h>250)){ err.textContent = '키는 50~250cm 사이로 입력해주세요'; err.classList.add('show'); return; }
+    if(!isNaN(a) && (a<5 || a>120)){ err.textContent = '나이는 5~120 사이로 입력해주세요'; err.classList.add('show'); return; }
+    if(PL_FQ.type) value.mainType = PL_FQ.type;
+    if(PL_FQ.goal) value.bodyGoal = PL_FQ.goal;
+    if(!isNaN(h)) value.heightCm = h;
+    if(!isNaN(a)) value.age = a;
+  }
+  const flushP = plCommit({ t:'settings', value:value });
+  document.getElementById('pl-firstq-overlay').classList.remove('open');
+  plRenderAll();
+  const ok = await flushP;
+  if(!ok) plToastWithAction('아직 서버에 저장되지 않았어요. 연결되면 자동으로 저장해요', '지금 저장', plFlushNow, 6000);
+}
+
+// 주로 하는 운동(설정/첫 질문에서 고른 유산소 종류). 없으면 null
+function plMainType(){
+  const t = PL_SETTINGS && PL_SETTINGS.mainType;
+  return (t && PL_TYPES.indexOf(t)>=0) ? t : null;
+}
+
+// ── 둘러보기(로그인 없이, 예시 기록으로) ──
+// 둘러보는 동안에는 서버·이 기기 어디에도 아무것도 저장하지 않아요(plCommit이 막고, 저장하는 동작은 plDemoGuard가 먼저 안내해요).
+function plDemoData(){
+  const base = new Date(); base.setHours(12,0,0,0);
+  const workouts = [], body = [];
+  const N = 35;
+  for(let k=0;k<N;k++){
+    const d = new Date(base); d.setDate(base.getDate()-(N-1-k));
+    const iso = plToISO(d);
+    const mk = function(tag, type, dur){ return plExpandRec({ id:'demo_'+tag+'_'+iso, date:iso, type:type, duration:dur, sample:true }); };
+    if(k%7===6){ workouts.push(mk('r', PL_REST_T, 0)); continue; }
+    if(k%5===2){
+      const w = mk('s', PL_STRENGTH_T, 0);
+      w.exercises = [{ name:'푸시업', unit:'회', sets:[14+k%4, 13, 12] }, { name:'플랭크', unit:'초', sets:[40, 35] }];
+      workouts.push(w); continue;
+    }
+    if(k%4===1){
+      const w = mk('k', '걷기', 45);
+      w.avgHr = 104+k%7; w.maxHr = 128; w.distance = +(3.6+(k%3)*0.3).toFixed(1); w.avgSpeed = +(w.distance/(45/60)).toFixed(1);
+      workouts.push(w); continue;
+    }
+    const w = mk('h', '훌라후프', 30);
+    if(k%3===0){
+      w.avgHr = 112+k%9; w.maxHr = 140; w.rpe = 4+k%3; w.hoopKg = 1.2; w.hoopCm = 100; w.hoopDir = '양방향';
+      w.maxStreakMin = 5+k%4; w.drops = 3-k%3; w.discomfort = 0;
+    } else { w.quick = true; }
+    workouts.push(w);
+  }
+  for(let k=0;k<N;k+=3){
+    const d = new Date(base); d.setDate(base.getDate()-(N-1-k));
+    body.push({ id:'demo_b_'+k, date:plToISO(d), weight:+(71.4-k*0.045).toFixed(1), restingHr:(k%2===0 ? 64-Math.floor(k/10) : null), waist:(k%6===0 ? +(84-k*0.05).toFixed(1) : null) });
+  }
+  return { workouts:workouts, body:body, settings:{ heightCm:172, age:38, gender:'M', bodyGoal:'lose' } };
+}
+
+function plEnterDemo(){
+  plResetState();
+  PL_DEMO = true;
+  const d = plDemoData();
+  plSplitRecs(d.workouts);
+  PL_BODYLOGS = d.body;
+  PL_SETTINGS = Object.assign({}, PL_DEFAULT_SETTINGS, d.settings);
+  PL_LOADED = true;
+  document.getElementById('login-screen').classList.add('hide');
+  document.getElementById('pl-demo-banner').classList.add('show');
+  plGoTab('today');
+  plRenderAll();
+  plUpdateStorageBanner();
+}
+
+function plExitDemo(){
+  PL_DEMO = false;
+  document.getElementById('pl-demo-banner').classList.remove('show');
+  plResetState();
+  plClearScreens();
+  document.getElementById('login-screen').classList.remove('hide');
+}
+
+// 둘러보는 중에 저장하려는 동작을 막고 안내해요. 막았으면 true
+function plDemoGuard(msg){
+  if(!PL_DEMO) return false;
+  plToastWithAction(msg || '둘러보기 중에는 저장하지 않아요. 로그인하면 내 기록을 남길 수 있어요', '로그인', plExitDemo, 6000);
+  return true;
+}
+
+// ── 계정 삭제: 구글 본인 확인 → 서버 기록 삭제 → 로그인 정보(Firebase 계정) 삭제 → 이 기기에 남은 것 지우기 ──
+// 본인 확인을 가장 먼저 해서, 중간에 취소해도 '기록만 지워지고 계정은 남는' 상태가 되지 않게 해요.
+function plRenderCloseAccountButton(){
+  const zone = document.getElementById('pl-close-account-zone');
+  if(zone) zone.innerHTML = '<button type="button" class="btn-danger" onclick="plConfirmCloseAccount()">계정 삭제</button>';
+}
+
+function plConfirmCloseAccount(){
+  const zone = document.getElementById('pl-close-account-zone');
+  zone.innerHTML =
+    '<div class="calc-hint" role="alert" style="text-align:center;">정말 계정을 삭제할까요? 모든 기록과 로그인 정보가 지워지고 되돌릴 수 없어요. 구글 로그인 창이 한 번 더 열려요.</div>'+
+    '<div style="display:flex;gap:10px;">'+
+    '<button type="button" class="btn-danger" style="flex:1;border-color:var(--border);color:var(--text-dim);" onclick="plRenderCloseAccountButton()">취소</button>'+
+    '<button type="button" class="btn-danger" style="flex:1;background:var(--danger);border-color:var(--danger);color:#fff;" onclick="plCloseAccount()">삭제</button>'+
+    '</div>';
+}
+
+function plAuthErrText(e){
+  const c = e && e.code;
+  if(c==='auth/popup-closed-by-user' || c==='auth/cancelled-popup-request') return '본인 확인을 마치지 않아서 삭제하지 않았어요';
+  if(c==='auth/popup-blocked') return '팝업이 차단됐어요. 팝업 차단을 풀고 다시 시도해주세요. 삭제하지 않았어요';
+  if(c==='auth/user-mismatch') return '처음 로그인한 구글 계정으로 확인해 주세요. 삭제하지 않았어요';
+  return '본인 확인에 실패했어요'+(c ? ' ('+c+')' : '')+'. 삭제하지 않았어요';
+}
+
+async function plCloseAccount(){
+  if(plDemoGuard()) return;
+  const uid = PL_SYNC_CODE;
+  const user = firebase.auth().currentUser;
+  if(!uid || !user) return;
+  const zone = document.getElementById('pl-close-account-zone');
+  zone.innerHTML = '<div class="calc-hint" role="status">삭제하는 중이에요…</div>';
+  const provider = new firebase.auth.GoogleAuthProvider();
+  if(user.email) provider.setCustomParameters({ login_hint:user.email });
+  // 1) 본인 확인 — 누른 직후에 바로 열어야 팝업이 막히지 않아요
+  try{
+    await user.reauthenticateWithPopup(provider);
+  }catch(e){
+    console.error('reauth failed', e);
+    plRenderCloseAccountButton();
+    plToast(plAuthErrText(e));
+    return;
+  }
+  // 2) 서버 기록 삭제
+  const savedPending = PL_PENDING;
+  try{
+    if(PL_FLUSHING){ await PL_FLUSHING; }
+    PL_PENDING = [];
+    plSavePending();
+    await plWipeServerData(uid);
+  }catch(e){
+    console.error('account wipe failed', e);
+    PL_PENDING = savedPending;
+    plSavePending();
+    plRenderCloseAccountButton();
+    plToast('기록을 지우지 못했어요. 연결을 확인하고 다시 시도해주세요. 계정은 그대로예요');
+    return;
+  }
+  // 3) 로그인 정보(Firebase 계정) 삭제
+  try{
+    try{ await user.delete(); }
+    catch(e1){
+      if(e1 && e1.code==='auth/requires-recent-login'){ await user.reauthenticateWithPopup(provider); await user.delete(); }
+      else throw e1;
+    }
+  }catch(e){
+    console.error('account delete failed', e);
+    plResetState(); PL_LOADED = true; plRenderAll();     // 기록은 이미 지웠으니 화면도 비워요
+    plRenderCloseAccountButton();
+    plToast('기록은 모두 지웠지만 로그인 정보 삭제는 마치지 못했어요. 다시 ‘계정 삭제’를 눌러 주세요');
+    return;
+  }
+  // 4) 이 기기에 남은 것 지우기(저장 못 한 변경, 내가 넣은 API 키)
+  try{ localStorage.removeItem('pl-pending:'+uid); localStorage.removeItem('pl-api-key'); }catch(e){}
+  plToast('계정과 모든 기록을 삭제했어요');
+  // 로그인 상태가 풀리면 onAuthStateChanged가 로그인 화면으로 돌려요
 }
 
 /* ===============================================================
@@ -1851,6 +2185,7 @@ function plRenderAll(){
 
 // 변경 하나를 화면에 바로 반영하고, 서버 저장은 이어서 진행. 저장이 끝나면 true/false로 알려줘요.
 function plCommit(op){
+  if(PL_DEMO) return Promise.resolve(false);              // 둘러보기: 저장하지 않음(안전망. 저장 동작은 plDemoGuard가 먼저 안내)
   if(!PL_SYNC_CODE) return Promise.resolve(false);
   PL_PENDING.push(op);
   plSavePending();
@@ -1997,6 +2332,9 @@ function plClearScreens(){
   plCloseSettings();
   plCloseBodyLog();
   plCloseImport();
+  ['pl-bimport-overlay','pl-consent-overlay','pl-firstq-overlay','pl-onboarding-overlay'].forEach(function(id){    // 로그아웃·둘러보기 종료 때 열려 있던 안내 화면이 로그인 화면 위에 남지 않게
+    const e = document.getElementById(id); if(e) e.classList.remove('open');
+  });
   plResetForm();
   plGoTab('today');
   const acct = document.getElementById('pl-account-info');
@@ -2033,11 +2371,11 @@ function plGoTab(tab){
   if(tab==='add' && !PL_EDIT_ID){ plResetForm(); plSelectType(plDefaultType()); }
 }
 
-// 기록 탭을 열면 마지막에 쓴 유산소 종류(없으면 훌라후프)를 미리 골라 둬요. 근력은 오늘 탭의 '근력 기록' 버튼으로 들어와요.
+// 기록 탭을 열면 마지막에 쓴 유산소 종류(없으면 '주로 하는 운동', 그것도 없으면 훌라후프)를 미리 골라 둬요. 근력은 오늘 탭의 '근력 기록' 버튼으로 들어와요.
 function plDefaultType(){
   const sorted = PL_WORKOUTS.slice().sort(function(a,b){ return b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)); });
   const last = sorted.length ? sorted[0].type : null;
-  return (last && PL_TYPES.indexOf(last)>=0) ? last : PL_TYPES[0];
+  return (last && PL_TYPES.indexOf(last)>=0) ? last : (plMainType() || PL_TYPES[0]);
 }
 
 function plBuildTypeChips(){
@@ -2433,6 +2771,7 @@ function plStrPRs(rec){
 }
 
 async function plSaveStrength(){
+  if(plDemoGuard()) return;
   const err = document.getElementById('pl-form-error');
   const showErr = function(m){ err.textContent = m; err.classList.add('show'); };
   const date = document.getElementById('f-date').value;
@@ -2566,6 +2905,7 @@ function plPrefillFromLast(){
 }
 
 async function plSaveWorkout(){
+  if(plDemoGuard()) return;
   if(plSelectedType===PL_STRENGTH_T){ return plSaveStrength(); }
   const err = document.getElementById('pl-form-error');
   const showErr = function(m){ err.textContent = m; err.classList.add('show'); };
@@ -2860,7 +3200,7 @@ function plRenderHero(){
       '<div class="hero-title">첫 기록을 남겨보세요 🌀</div>'+
       '<div class="hero-meta"><span class="hero-meta-item">운동을 마치면 시간만 적어도 저장돼요</span></div>'+
       '</div></div>'+
-      (PL_LOADED ? '<button type="button" class="btn-primary" onclick="plQuickRecord()">⚡ 오늘 훌라후프 '+goal+'분 기록하기</button>' : '')+
+      (PL_LOADED ? '<button type="button" class="btn-primary" onclick="plQuickRecord()">⚡ 오늘 '+plEsc(plMainType() || '훌라후프')+' '+goal+'분 기록하기</button>' : '')+
       (PL_LOADED ? '<button class="btn-secondary" onclick="plSeedWeek()">예시 일주일치 채워보기</button>' : '');
     return;
   }
@@ -2907,7 +3247,7 @@ function plRenderHero(){
 
   let actions = '';
   if(!todayAero.length && !restToday){
-    const t = latest ? latest.type : '훌라후프';
+    const t = latest ? latest.type : (plMainType() || '훌라후프');
     actions += '<button type="button" class="btn-primary" onclick="plQuickRecord()">⚡ 오늘도 '+plEsc(t)+' '+goal+'분 기록하기</button>';
   }
   let restBtn = '';
@@ -3076,6 +3416,13 @@ function plDayTotalMin(iso){
 }
 
 function plOpenSettings(){
+  if(PL_DEMO){ plDemoGuard('둘러보기 중에는 설정을 열 수 없어요. 로그인하면 쓸 수 있어요'); return; }
+  const mt = document.getElementById('s-main-type');
+  if(!mt.options.length || mt.options.length===1){
+    mt.innerHTML = '<option value="">정하지 않음</option>'+PL_TYPES.map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join('');
+  }
+  mt.value = plMainType() || '';
+  document.getElementById('s-body-goal').value = PL_SETTINGS.bodyGoal || '';
   document.getElementById('s-height').value = PL_SETTINGS.heightCm || '';
   document.getElementById('s-age').value = PL_SETTINGS.age || '';
   document.getElementById('s-daily-min').value = PL_SETTINGS.dailyGoal;
@@ -3089,6 +3436,7 @@ function plOpenSettings(){
   document.getElementById('s-strength-weekly').value = PL_SETTINGS.strengthWeekly || 2;
   document.getElementById('s-theme').value = plThemePref();
   plRenderDeleteAccountButton();
+  plRenderCloseAccountButton();
   plRenderUsageLine();
   document.getElementById('pl-settings-overlay').classList.add('open');
 }
@@ -3145,6 +3493,7 @@ function plStoreApiKey(){
 }
 
 async function plSaveSettings(){
+  if(plDemoGuard()) return;
   // 기록을 불러오지 못한 동안 화면의 설정은 '기본값'이라서, 그대로 저장하면 서버의 진짜 설정(목표·키·나이)을 덮어써요. 그래서 막아요.
   if(PL_LOAD_FAILED){ plToast('기록을 아직 불러오지 못해서 저장할 수 없어요. 설정을 닫고 "다시 불러오기"를 먼저 눌러주세요'); return; }
   const height = parseFloat(document.getElementById('s-height').value);
@@ -3172,7 +3521,9 @@ async function plSaveSettings(){
     strengthWeekly: !isNaN(strW) ? Math.round(strW) : (cur.strengthWeekly||2),
     gender: (gender==='M'||gender==='F') ? gender : null,
     heightCm: !isNaN(height) ? height : null,
-    age: !isNaN(age) ? age : null
+    age: !isNaN(age) ? age : null,
+    mainType: (PL_TYPES.indexOf(document.getElementById('s-main-type').value)>=0) ? document.getElementById('s-main-type').value : null,
+    bodyGoal: (['lose','keep','gain'].indexOf(document.getElementById('s-body-goal').value)>=0) ? document.getElementById('s-body-goal').value : null
   };
   const keyState = plStoreApiKey();
   const flushP = plCommit({ t:'settings', value:value });
@@ -3333,10 +3684,11 @@ async function plShareWeekImage(){
 // 시작/종료 시간·심박수는 비워 두고, 나중에 지난 기록에서 눌러 보완할 수 있어요.
 let PL_LAST_QUICK_ID = null;
 async function plQuickRecord(){
+  if(plDemoGuard()) return;
   const today = plToday();
   if(plDayTotalMin(today) > 0){ plToast('오늘은 이미 기록이 있어요'); return; }
   const base = plLatestWorkout();
-  const type = base ? base.type : '훌라후프';
+  const type = base ? base.type : (plMainType() || '훌라후프');
   const dur = PL_SETTINGS.dailyGoal;
   const sameHoop = !!(base && base.type==='훌라후프' && type==='훌라후프');
   const rec = {
@@ -3362,6 +3714,7 @@ async function plQuickRecord(){
 }
 
 async function plUndoQuickRecord(){
+  if(plDemoGuard()) return;
   const id = PL_LAST_QUICK_ID;
   PL_LAST_QUICK_ID = null;
   if(!id || !PL_ALL.some(function(w){ return w.id===id; })) return;
@@ -3376,6 +3729,7 @@ async function plUndoQuickRecord(){
 
 // ── 쉬는 날 표시 (연속 기록을 끊지 않고 건너뜀) ───────────────────
 async function plMarkRest(iso){
+  if(plDemoGuard()) return;
   iso = iso || plToday();
   if(iso > plToday()){ plToast('아직 오지 않은 날이에요'); return; }
   if(plHasRecordsOn(iso)){ plToast('이 날은 운동 기록이 있어서 쉬는 날로 표시할 수 없어요'); return; }
@@ -3391,6 +3745,7 @@ async function plMarkRest(iso){
 }
 
 async function plUnmarkRest(iso, silent){
+  if(plDemoGuard()) return;
   iso = iso || plToday();
   const recs = PL_RESTS.filter(function(r){ return r.date===iso; });
   if(!recs.length) return;
@@ -3645,6 +4000,7 @@ function plOpenBodyLog(){
 }
 
 async function plSaveBodyLog(){
+  if(plDemoGuard()) return;
   const date = document.getElementById('b-date').value;
   const num = function(id){ const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? null : v; };
   const weight = num('b-weight'), waist = num('b-waist'), restingHr = num('b-resting-hr');
@@ -4208,6 +4564,7 @@ function plBiProgress(p){
 }
 
 function plOpenBodyImport(){
+  if(plDemoGuard()) return;
   if(!PL_LOADED || PL_LOAD_FAILED){ plToast('기록을 아직 불러오지 못했어요. 잠시 뒤에 다시 눌러주세요'); return; }
   if(PL_BI && PL_BI.ctl) PL_BI.ctl.cancelled = true;
   PL_BI = { stage:'start', msg:'', progress:0, file:'', recs:null, stats:null, sources:[], src:null, mode:'morning', replace:false, plan:null, ctl:null };
@@ -4824,6 +5181,7 @@ function plConfirmDelete(id){
 
 let PL_LAST_DELETED_WORKOUT = null;
 async function plDeleteWorkout(id){
+  if(plDemoGuard()) return;
   const removed = PL_ALL.find(function(w){ return w.id===id; });
   if(!removed) return;
   PL_LAST_DELETED_WORKOUT = removed;
@@ -4840,6 +5198,7 @@ async function plDeleteWorkout(id){
 }
 
 async function plUndoDeleteWorkout(){
+  if(plDemoGuard()) return;
   if(!PL_LAST_DELETED_WORKOUT) return;
   const restored = PL_LAST_DELETED_WORKOUT;
   PL_LAST_DELETED_WORKOUT = null;
@@ -5079,6 +5438,7 @@ function plRenderAiCoachSection(){
 }
 
 async function plGenerateAiCoaching(){
+  if(plDemoGuard()) return;
   let key = '';
   try{ key = localStorage.getItem('pl-api-key') || ''; }catch(e){}
   if(!key){ plToast('API 키를 먼저 등록해주세요'); return; }
@@ -5683,11 +6043,14 @@ function plInit(){
 
   firebase.auth().onAuthStateChanged(function(user){
     if(user){
+      PL_DEMO = false;
+      document.getElementById('pl-demo-banner').classList.remove('show');
       plResetState();                 // 이전 계정의 데이터가 섞이지 않도록 먼저 비움
       PL_SYNC_CODE = user.uid;
       document.getElementById('login-screen').classList.add('hide');
       plLoad();
     } else {
+      if(PL_DEMO) return;             // 둘러보는 중에는 로그인 화면으로 돌리지 않아요
       PL_SYNC_CODE = null;
       plResetState();
       plClearScreens();

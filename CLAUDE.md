@@ -38,7 +38,8 @@
 
 ## 저장 방식 (함부로 바꾸지 마세요)
 - Firestore 컬렉션 `logs`, 문서 ID는 로그인한 사용자의 uid입니다(코드에서는 `PL_SYNC_CODE`).
-  예전에는 사용자가 정한 코드가 문서 ID였고, `plMigrateFromCode`가 그 옛 기록을 가져옵니다.
+  예전에는 사용자가 정한 코드가 문서 ID였고, `plMigrateFromCode`가 그 옛 기록을 가져옵니다(설정의 '예전 동기화 코드로 가져오기'에서 `plMigrateFromSettings`로만 부름.
+  지금 보안 규칙은 본인 문서만 읽게 해서 대개 실패하고, 실패하면 안내만 합니다. 가져올 때는 `plImportCleanWorkout`을 거칩니다).
 - 문서 필드: `workoutsJson`, `bodyLogsJson`, `settingsJson`(모두 JSON 문자열), `updatedAt`.
   보안 규칙이 JSON 길이를 500,000자로 제한하므로 코드는 `PL_MAX_JSON = 480000`으로 여유를 둡니다.
 - 변경(op) 방식: 화면은 `plCommit({ t: 'put' | 'del' | 'addMany' | 'putBody' | 'setBodyWeights' | 'undoBodyWeights' | 'delSamples' | 'settings', ... })`를 부릅니다.
@@ -58,6 +59,17 @@
   가져오기(`plOpenImport`~`plImportApply`)는 예전 형식(운동 기록 목록)도 읽고, **더하기만** 합니다(같은 id의 운동·같은 날짜의 몸 기록은 그대로 둠 → 몇 번 가져와도 같음).
   파일은 믿을 수 없는 데이터라서 `plImportCleanWorkout`·`plImportCleanBody`가 칸마다 종류·범위를 검사해 새 객체로 옮깁니다(모르는 칸은 버림). 10MB·각 20,000개 한도, 저장 한도를 넘으면 넣지 않음.
   가져온 직후 10초 동안 '되돌리기'(`plImportUndo`). 불러오기에 실패한 상태(`PL_LOAD_FAILED`)에서는 열리지 않습니다.
+- 개인정보·첫 사용(2026-12-16): 동의와 첫 질문 답은 설정(`settingsJson`) 안에 들어 있습니다 — `consent:{v,at}`(`PL_CONSENT_VERSION`=1), `firstQ:true`, `mainType`(주로 하는 운동, `PL_TYPES` 중 하나), `bodyGoal`(`lose|keep|gain`).
+  `plLoad` 끝에서 `plMaybeShowConsent()`(동의 기록이 없으면 `#pl-consent-overlay`)를 띄우고, 동의한 뒤 `plAfterConsent()`가 소개 화면(`plMaybeShowOnboarding`) → 첫 질문(`plMaybeAskFirstQuestions`:
+  기록·몸 기록이 하나도 없고 `firstQ`도 없을 때만) 순서로 잇습니다. 불러오기에 실패한 상태(`PL_LOAD_FAILED`)와 둘러보기 중에는 동의 화면을 띄우지 않습니다
+  (설정을 읽지 못한 채로 이미 동의한 사람을 또 묻거나 서버 설정을 덮지 않으려고). '모든 데이터 삭제'는 설정도 지우므로 동의 기록이 사라지고, 지운 직후 동의 화면이 다시 뜹니다(동의하지 않고 나가면 로그아웃).
+  동의 내용(모으는 정보·쓰는 곳·맡기는 곳)을 바꾸면 `privacy.html`도 같이 고치고 `PL_CONSENT_VERSION`을 올려 다시 동의를 받습니다. 동의 화면과 `privacy.html`이 같은 말을 하는지는 시험이 봅니다.
+- 둘러보기(로그인 화면의 '로그인 없이 둘러보기', `plEnterDemo`/`plExitDemo`): `PL_DEMO`가 켜지면 예시 기록(`plDemoData`, id `demo_*`, `sample:true`)만 화면에 올리고 서버·이 기기 어디에도 쓰지 않습니다.
+  `plCommit`은 맨 앞에서 거절(`false`)하고, **저장·삭제·설정·가져오기·AI 코칭을 하는 함수는 맨 앞에 `if(plDemoGuard()) return;`**을 둡니다(안내 토스트+'로그인' 단추).
+  새로 저장하는 기능을 만들면 반드시 넣고, 시험 `둘러보기: 저장하려는 모든 동작이…`의 함수 목록에도 더하세요. 새로고침하면 로그인 화면으로 돌아가고(기억 안 함), 로그인되면 `onAuthStateChanged`가 둘러보기를 끝냅니다.
+- 계정 삭제(설정 → '계정 삭제', `plCloseAccount`): ① 구글 본인 확인(`reauthenticateWithPopup`)을 **가장 먼저** 합니다(누른 직후여야 팝업이 막히지 않고, 취소해도 '기록만 지워진' 상태가 안 됨)
+  ② 서버 기록 비우기(`plWipeServerData`: 문서 삭제를 먼저 시도하고 보안 규칙이 막으면 빈 기록으로 덮어씀 — 지금 규칙은 삭제를 막아서 빈 문서가 남음) ③ `user.delete()`(최근 로그인 오류면 본인 확인을 한 번 더 하고 다시)
+  ④ 이 기기의 저장 못 한 변경·API 키 지우기 → 로그인이 풀리면 로그인 화면. 중간에 실패하면 단계별로 안내하고 다시 누를 수 있습니다. 문서까지 지우려면 `firestore.rules`의 `allow delete` 제안을 사용자가 콘솔에 게시해야 합니다.
 
 ## 화면 디자인 약속 (2026-11-23 디자이너 평가 12가지 반영)
 - 글자: 한글이 낱말 중간에서 끊기지 않게 `body{word-break:keep-all;overflow-wrap:anywhere}`. 글자 크기는 `--fs-1`~`--fs-9` 토큰만 씁니다
@@ -77,7 +89,8 @@
   숨겨야 하는 요소에 인라인 `style="display:…"`를 쓰지 마세요(숨김 규칙이 안 먹습니다 — 지난 기록 필터가 그랬습니다).
 - 접근성: 덮개 화면은 `role=dialog aria-modal`이고 열리면 포커스가 옮겨지며 뒤 화면은 `aria-hidden`(`plWatchOverlays`). div 버튼은 `role=button tabindex=0`
   (Enter·Space 동작), 글자 없는 버튼과 이름표 없는 입력칸은 `aria-label`, 그래프는 `role=img`+설명, 포커스 링은 `:focus-visible`.
-- 로그인 화면의 예전 동기화 코드 입력은 접이식(`details.migrate-wrap`). 맨 위 머리글에는 이메일을 보이지 않습니다(설정에서만).
+- 로그인 화면에는 Google 로그인·'로그인 없이 둘러보기'·처리방침 링크(44px 줄)만 둡니다(글자가 커지면 스크롤되게 `.login-inner`). 예전 동기화 코드 입력은 설정의 접이식(`#pl-migrate-wrap`)으로 옮겼습니다.
+  맨 위 머리글에는 이메일을 보이지 않습니다(설정에서만).
 - 공유 이미지 `plShareWeekImage`는 1080×1440, 7일 동그라미는 `plDayStatus`(이번 주 칸과 같은 규칙).
 - 앱 아이콘 `icon.svg`는 고리+박동선입니다. PNG 4종은 이 SVG를 Chromium으로 그려 만들었습니다
   (`apple-touch-icon.png`·`icon-maskable-512.png`는 모서리까지 꽉 찬 불투명, `icon-192/512.png`는 둥근 모서리+투명). 아이콘을 바꾸면 `CACHE_NAME`도 올립니다.
@@ -126,7 +139,8 @@
   (가짜 로그인·Firestore, 메모리+시험 브라우저 localStorage 안에서만 동작)로 바꿔 끼웁니다. 그 밖의 바깥 요청은 모두 막고, 막힌 요청이 있으면 시험이 실패합니다.
   가짜 Firestore는 `firestore.rules`에서 읽은 한도(글자 수)·삭제 허용 여부를 그대로 흉내 냅니다(삭제는 현재 규칙에서 거절됨).
   시험 데이터는 모두 가짜 값이고, 날짜는 실행하는 날 기준으로 만듭니다.
-- 시험에서 쓰는 도구: `window.__fake`(서버 문서 보기 `getDoc`, 연결 끊기 `offline`, 실패 주입 `failNext`, 기록 `log`), `audit()`(가로 넘침·누르는 크기 44px·12px 미만 글자·화면 밖 글자 점검).
+- 시험에서 쓰는 도구: `window.__fake`(서버 문서 보기 `getDoc`, 연결 끊기 `offline`, 실패 주입 `failNext`, 기록 `log`, 본인 확인 실패 `reauthFail`, 계정 삭제 실패 `failAuthDelete(코드, 횟수)`),
+  `audit()`(가로 넘침·누르는 크기 44px·12px 미만 글자·화면 밖 글자 점검). 시험의 기본 설정 `DEFAULT_SETTINGS`에는 동의·첫 질문 완료가 들어 있어 일반 시험에는 동의 화면이 뜨지 않고, 처음 쓰는 사람은 `new_user_db()`로 만듭니다.
 - 고칠 때마다 이 시험을 돌리고, 고친 내용에 맞는 시험을 함께 추가합니다. 저장 방식·변경 종류를 건드렸다면 "두 번 적용해도 같은 결과"·"되돌리기"·"예전 버전 앱이 읽어도 같은 화면" 시험이 통과해야 합니다.
 - 화면을 고친 뒤에는 폭 390·375·320px, 어두운 화면, 큰 글자(기준 글자 21·23·26px 흉내)에서
   가로 넘침·누르는 크기(44px)·낱말 줄바꿈·칸 겹침/찌그러짐·글자 대비(4.5:1)·12px 미만 글자를 확인합니다(`audit()`가 일부를 자동으로 봅니다).
@@ -149,3 +163,6 @@
   지난 기록 같은 줄 묶기·최근 7일만 펼침·주 날짜 범위·월 바로가기, 색 대비·큰 글자 줄바꿈, 어려운 말 교체·목표 올리기 안내. 월 요약 심박수 차이는 화면에 보이는 숫자 기준
 - 2026-12-16 위원회 평가(8인 모의 위원회, 평균 3.3/5) 반영 1/3 — 저장 구조·시험·백업: 빈 칸 생략 저장(약 40% 감소), JSON 백업 v2·가져오기(되돌리기),
   `firestore.rules` 저장소 보관, `tests/` 자동 시험 도입(예전 버전 호환·한도·불러오기 실패 안전장치 포함)
+- 2026-12-16 위원회 평가 반영 2/3 — 개인정보·첫 사용: 건강정보 별도 동의 화면(+만 14세 확인), 첫 질문 3개(주로 하는 운동·몸무게 목표·키/나이), 로그인 없이 둘러보기(저장 안 함),
+  계정 삭제(구글 본인 확인 → 기록 비우기 → 로그인 정보 삭제), 예전 동기화 코드 칸을 로그인 화면에서 설정으로 이동, `privacy.html` 전면 개정(AI 코칭·Anthropic·국외 전송·보관과 삭제·문의·권리 침해 구제 기관,
+  확인하지 못한 '서울 리전' 표현 삭제). 시험 54개

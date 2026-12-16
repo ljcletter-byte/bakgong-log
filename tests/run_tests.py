@@ -139,7 +139,8 @@ def make_body(days=60, today=None):
 
 
 DEFAULT_SETTINGS = {'dailyGoal': 30, 'monthlyGoalDays': 12, 'weeklyGoalMin': 150, 'monthlyGoalKm': 50, 'monthlyGoalMin': 600,
-                    'strengthWeekly': 2, 'heightCm': 172, 'age': 38, 'gender': 'M'}
+                    'strengthWeekly': 2, 'heightCm': 172, 'age': 38, 'gender': 'M',
+                    'consent': {'v': 1, 'at': '2026-12-16T00:00:00.000Z'}, 'firstQ': True}     # 동의·첫 질문이 이미 끝난 사람
 
 
 def compact_json(x):
@@ -588,6 +589,9 @@ def t_roundtrip_restore(env):
     data, _ = export_json(page)
     page.evaluate("plDeleteAllData()")
     page.wait_for_function("PL_ALL.length===0 && PL_BODYLOGS.length===0")
+    check(overlay_open(page, 'pl-consent-overlay'), '모든 데이터를 지운 뒤에는 동의를 다시 받아야 합니다')
+    agree(page)                                                          # 지우면 동의 기록도 지워지므로 다시 동의 → 처음 쓰는 사람처럼 첫 질문
+    page.click('#pl-firstq-overlay button.btn-secondary')
     open_import(page)
     choose_file(page, data)
     page.wait_for_selector('#pl-import-body .btn-primary:has-text("가져오기")')
@@ -907,6 +911,600 @@ def t_basic_screens(env):
         page.wait_for_timeout(60)
     page.evaluate("plOpenSettings()")
     page.evaluate("plCloseSettings()")
+    no_errors(page)
+
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 2. 개인정보·첫 사용 흐름: 건강정보 동의 · 첫 질문 · 계정 삭제 · 둘러보기 · 로그인 화면 · 처리방침
+# ══════════════════════════════════════════════════════════════════════════════
+CONSENT = {'v': 1, 'at': '2026-12-01T00:00:00.000Z'}
+
+
+def overlay_open(page, oid):
+    return page.evaluate("(i)=>{const e=document.getElementById(i);return !!e && e.classList.contains('open')}", oid)
+
+
+def new_user_db(settings=None):
+    """처음 쓰는 사람: 기록·몸 기록이 없고 설정도 비어 있음(동의 기록 없음)."""
+    return {'logs/' + UID: make_doc([], [], settings=settings if settings is not None else {})}
+
+
+def writes(page):
+    return page.evaluate("window.__fake.log.writes.length")
+
+
+def toast_text(page):
+    return page.evaluate("document.getElementById('pl-toast').textContent")
+
+
+def agree(page):
+    page.check('#pl-consent-c1')
+    page.check('#pl-consent-c2')
+    page.click('#pl-consent-overlay button.btn-primary')
+
+
+@test('동의: 동의 기록이 없는 사람에게는 로그인 직후 건강정보 동의 화면이 먼저 뜨고, 동의 전에는 서버에 아무것도 쓰지 않습니다')
+def t_consent_shown_first(env):
+    db = {'logs/' + UID: make_doc(make_records(20), make_body(20), settings={'dailyGoal': 45, 'heightCm': 172, 'age': 38})}
+    page = env.new_page(db=db, onboarding_seen=False)
+    check(overlay_open(page, 'pl-consent-overlay'), '동의 화면이 뜨지 않았습니다')
+    check(not overlay_open(page, 'pl-onboarding-overlay'), '동의 전에 소개 화면이 먼저 떴습니다')
+    check(not overlay_open(page, 'pl-firstq-overlay'), '동의 전에 첫 질문이 먼저 떴습니다')
+    txt = page.inner_text('#pl-consent-overlay')
+    for w in ['건강정보', '구글', 'Anthropic', '국외', '만 14세', '동의하지 않', '삭제']:
+        check(w in txt, f'동의 화면에 "{w}" 안내가 없습니다')
+    eq(writes(page), 0, '동의 전 서버 쓰기 횟수')
+    eq(state(page)['pending'], 0, '동의 전 쌓인 변경')
+    shot(page, 'consent-390')
+    no_errors(page)
+
+
+@test('동의: 두 칸을 모두 체크해야 시작할 수 있고, 동의하면 동의 기록이 다른 설정을 지우지 않고 서버에 저장됩니다')
+def t_consent_accept(env):
+    db = {'logs/' + UID: make_doc(make_records(20), make_body(20), settings={'dailyGoal': 45, 'heightCm': 172, 'age': 38})}
+    page = env.new_page(db=db)
+    page.click('#pl-consent-overlay button.btn-primary')                       # 아무것도 체크하지 않음
+    check(page.is_visible('#pl-consent-err') and overlay_open(page, 'pl-consent-overlay'), '체크 없이 눌렀는데 안내 없이 넘어갔습니다')
+    page.check('#pl-consent-c1')
+    page.click('#pl-consent-overlay button.btn-primary')                       # 만 14세 칸만 빠짐
+    check(overlay_open(page, 'pl-consent-overlay'), '한 칸만 체크했는데 넘어갔습니다')
+    eq(writes(page), 0, '체크가 모자란 동안 서버 쓰기 횟수')
+    page.check('#pl-consent-c2')
+    page.click('#pl-consent-overlay button.btn-primary')
+    check(not overlay_open(page, 'pl-consent-overlay'), '동의했는데 화면이 닫히지 않았습니다')
+    settle(page)
+    sv = server(page)
+    c = sv['settings'].get('consent')
+    check(isinstance(c, dict) and c.get('v') == 1 and re.match(r'^\d{4}-\d{2}-\d{2}T', str(c.get('at'))), f'동의 기록이 이상합니다: {c}')
+    eq((sv['settings'].get('dailyGoal'), sv['settings'].get('heightCm'), sv['settings'].get('age')), (45, 172, 38), '같이 저장돼 있던 설정')
+    eq(len(sv['workouts']), 20, '기록 수는 그대로')
+    check(not overlay_open(page, 'pl-firstq-overlay'), '이미 기록이 있는 사람에게 첫 질문이 떴습니다')
+    page.reload()
+    wait_ready(page)
+    check(not overlay_open(page, 'pl-consent-overlay'), '다시 열었을 때 또 동의를 물었습니다')
+    no_errors(page)
+
+
+@test('동의: 동의하지 않고 나가기를 누르면 로그아웃되고, 서버에는 아무것도 쓰지 않습니다')
+def t_consent_decline(env):
+    page = env.new_page(db=new_user_db())
+    before = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+    page.click('#pl-consent-overlay button.btn-secondary')
+    page.wait_for_selector('#login-screen:not(.hide)')
+    check(not overlay_open(page, 'pl-consent-overlay'), '나갔는데 동의 화면이 남았습니다')
+    eq(page.evaluate("window.__fake.log.signOuts"), 1, '로그아웃 횟수')
+    eq(writes(page), 0, '서버 쓰기 횟수')
+    eq(page.evaluate("window.__fake.getDoc('logs/test-uid')"), before, '서버 문서')
+    no_errors(page)
+
+
+@test('동의: 버전 1 동의가 있으면 묻지 않고, 기록이 낡았거나 이상하거나 없으면 다시 묻습니다')
+def t_consent_versions(env):
+    cases = [({'v': 1, 'at': 'x'}, False), ({'v': 2, 'at': 'x'}, False), ({'v': 0, 'at': 'x'}, True), ({'at': 'x'}, True),
+             ({'v': '1'}, True), ('yes', True), (True, True), (None, True)]
+    for cons, expect in cases:
+        st = {'dailyGoal': 30}
+        if cons is not None:
+            st['consent'] = cons
+        page = env.new_page(db={'logs/' + UID: make_doc(make_records(10), [], settings=st)})
+        eq(overlay_open(page, 'pl-consent-overlay'), expect, f'동의 기록 {cons!r} 일 때 동의 화면')
+        no_errors(page)
+        page.context.close()
+
+
+@test('동의: 불러오기에 실패한 상태에서는 동의 화면을 띄우지 않고 서버에 쓰지 않습니다(동의한 사람을 또 묻거나 설정을 덮지 않도록)')
+def t_consent_not_when_load_failed(env):
+    for db in ({'logs/' + UID: make_doc(make_records(10), [], settings={'dailyGoal': 30, 'consent': CONSENT})}, new_user_db()):
+        page = env.new_page(db=db)
+        page.evaluate("window.__fake.resetLog(); document.getElementById('pl-consent-overlay').classList.remove('open')")   # 새 사용자 쪽은 일부러 닫아 두고, 실패한 불러오기 뒤에 다시 열리지 않는지 봅니다
+        page.evaluate("window.__fake.failNext('get','unavailable',1)")
+        page.evaluate("plLoad()")
+        page.wait_for_function("PL_LOAD_FAILED===true")
+        check(not overlay_open(page, 'pl-consent-overlay'), '불러오기에 실패했는데 동의 화면이 떴습니다')
+        check(not overlay_open(page, 'pl-firstq-overlay'), '불러오기에 실패했는데 첫 질문이 떴습니다')
+        eq(writes(page), 0, '불러오기 실패 중 서버 쓰기 횟수')
+        eq(page.evaluate("plMaybeShowConsent()"), False, '동의 화면 띄우기 함수의 반환값')
+        page.errors = [e for e in page.errors if 'load failed' not in e]
+        no_errors(page)
+        page.context.close()
+
+
+@test('동의: 설정을 저장해도 동의 기록은 남고, 모든 데이터를 지우면 동의도 함께 지워져 다시 받습니다')
+def t_consent_kept_then_reasked(env):
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(12), make_body(12), settings={'dailyGoal': 30})})
+    agree(page)
+    settle(page)
+    page.evaluate("plOpenSettings()")
+    page.fill('#s-age', '41')
+    page.evaluate("plSaveSettings()")
+    settle(page)
+    s = server(page)['settings']
+    check(s.get('consent', {}).get('v') == 1 and s.get('age') == 41, f'설정을 저장하자 동의 기록이 사라졌습니다: {s}')
+    page.evaluate("plDeleteAllData()")
+    page.wait_for_function("PL_ALL.length===0")
+    check(overlay_open(page, 'pl-consent-overlay'), '모든 데이터를 지운 뒤 동의 화면이 다시 뜨지 않았습니다')
+    doc = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+    check(doc is None or 'settingsJson' not in doc, '동의 기록이 서버에 남았습니다')
+    agree(page)                                                                   # 다시 동의하면 처음 쓰는 사람처럼 첫 질문으로 이어짐
+    check(overlay_open(page, 'pl-firstq-overlay'), '다시 동의한 뒤 첫 질문이 뜨지 않았습니다')
+    page.errors = [e for e in page.errors if 'delete all failed' not in e]
+    no_errors(page)
+
+
+@test('첫 질문: 처음 쓰는 사람은 동의 → 소개 → 첫 질문 순서로 보고, 고른 값이 설정에 저장되어 기본 운동·홈 단추에 쓰입니다')
+def t_first_questions_flow(env):
+    page = env.new_page(db=new_user_db(), onboarding_seen=False)
+    check(overlay_open(page, 'pl-consent-overlay'), '동의 화면이 먼저 떠야 합니다')
+    check(not overlay_open(page, 'pl-onboarding-overlay') and not overlay_open(page, 'pl-firstq-overlay'), '동의 전에 다른 안내가 떴습니다')
+    agree(page)
+    check(overlay_open(page, 'pl-onboarding-overlay'), '동의 뒤 소개 화면이 뜨지 않았습니다')
+    check(not overlay_open(page, 'pl-firstq-overlay'), '소개 화면을 보기 전에 첫 질문이 떴습니다')
+    page.evaluate("plCloseOnboarding()")
+    check(overlay_open(page, 'pl-firstq-overlay'), '소개를 마친 뒤 첫 질문이 뜨지 않았습니다')
+    types = page.evaluate("PL_TYPES")
+    eq(page.evaluate("[...document.querySelectorAll('#pl-fq-type .chip')].map(c=>c.textContent)"), types, '운동 종류 칩')
+    eq(page.evaluate("[...document.querySelectorAll('#pl-fq-goal .chip')].map(c=>c.textContent)"), ['줄이고 싶어요', '유지하고 싶어요', '늘리고 싶어요'], '목표 칩')
+    page.click('#pl-fq-type .chip[data-v="실내자전거"]')
+    page.click('#pl-fq-goal .chip[data-v="lose"]')
+    eq(page.get_attribute('#pl-fq-type .chip[data-v="실내자전거"]', 'aria-pressed'), 'true', '고른 칩의 선택 표시')
+    page.click('#pl-fq-type .chip[data-v="러닝"]')                                # 하나만 선택
+    eq(page.get_attribute('#pl-fq-type .chip[data-v="실내자전거"]', 'aria-pressed'), 'false', '다른 칩을 고르면 앞의 선택이 풀려야 함')
+    page.click('#pl-fq-type .chip[data-v="러닝"]')                                # 다시 누르면 풀림
+    eq(page.get_attribute('#pl-fq-type .chip[data-v="러닝"]', 'aria-pressed'), 'false', '같은 칩을 다시 누르면 풀려야 함')
+    page.click('#pl-fq-type .chip[data-v="실내자전거"]')
+    page.fill('#fq-height', '170')
+    page.fill('#fq-age', '40')
+    page.click('#pl-firstq-overlay button.btn-primary')
+    check(not overlay_open(page, 'pl-firstq-overlay'), '시작하기를 눌렀는데 화면이 닫히지 않았습니다')
+    settle(page)
+    s = server(page)['settings']
+    eq({k: s.get(k) for k in ('mainType', 'bodyGoal', 'heightCm', 'age', 'firstQ')},
+       {'mainType': '실내자전거', 'bodyGoal': 'lose', 'heightCm': 170, 'age': 40, 'firstQ': True}, '저장된 첫 질문 답')
+    check(s.get('consent', {}).get('v') == 1, '동의 기록이 함께 저장되어야 합니다')
+    eq(page.evaluate("plDefaultType()"), '실내자전거', '기록하기 탭의 기본 종류')
+    page.evaluate("plGoTab('today')")
+    check('실내자전거' in page.inner_text('#scr-today'), '홈 단추에 주로 하는 운동이 보이지 않습니다')
+    page.evaluate("plQuickRecord()")
+    settle(page)
+    eq([w['type'] for w in server(page)['workouts']], ['실내자전거'], '빠른 기록의 종류')
+    page.reload()
+    wait_ready(page)
+    check(not overlay_open(page, 'pl-firstq-overlay') and not overlay_open(page, 'pl-consent-overlay'), '다시 열었을 때 같은 질문을 또 했습니다')
+    no_errors(page)
+
+
+@test('첫 질문: 나중에 할게요는 아무 값도 저장하지 않고 닫히며, 다시 묻지 않습니다')
+def t_first_questions_skip(env):
+    page = env.new_page(db=new_user_db({'consent': CONSENT}))
+    check(overlay_open(page, 'pl-firstq-overlay'), '동의가 이미 있는 처음 사용자에게 첫 질문이 떠야 합니다')
+    shot(page, 'firstq-390')
+    page.click('#pl-firstq-overlay button.btn-secondary')
+    check(not overlay_open(page, 'pl-firstq-overlay'), '닫히지 않았습니다')
+    settle(page)
+    s = server(page)['settings']
+    eq(s.get('firstQ'), True, '다시 묻지 않는 표시')
+    for k in ('mainType', 'bodyGoal'):
+        check(s.get(k) is None, f'건너뛰었는데 {k} 가 저장됐습니다: {s.get(k)}')
+    check(not s.get('heightCm') and not s.get('age'), '건너뛰었는데 키·나이가 저장됐습니다')
+    page.reload()
+    wait_ready(page)
+    check(not overlay_open(page, 'pl-firstq-overlay'), '다시 열었을 때 또 물었습니다')
+    no_errors(page)
+
+
+@test('첫 질문: 키·나이가 범위를 벗어나면 이유를 알리고 저장하지 않습니다')
+def t_first_questions_validation(env):
+    page = env.new_page(db=new_user_db({'consent': CONSENT}))
+    page.fill('#fq-height', '10')
+    page.click('#pl-firstq-overlay button.btn-primary')
+    check(page.is_visible('#pl-fq-err') and '키' in page.inner_text('#pl-fq-err'), '키 오류 안내가 없습니다')
+    check(overlay_open(page, 'pl-firstq-overlay'), '잘못된 값인데 닫혔습니다')
+    page.fill('#fq-height', '170')
+    page.fill('#fq-age', '200')
+    page.click('#pl-firstq-overlay button.btn-primary')
+    check('나이' in page.inner_text('#pl-fq-err') and overlay_open(page, 'pl-firstq-overlay'), '나이 오류 안내가 없습니다')
+    eq(writes(page), 0, '잘못된 값인 동안 서버 쓰기 횟수')
+    page.fill('#fq-age', '39')
+    page.click('#pl-firstq-overlay button.btn-primary')
+    settle(page)
+    s = server(page)['settings']
+    eq((s.get('heightCm'), s.get('age')), (170, 39), '고친 값 저장')
+    no_errors(page)
+
+
+@test('첫 질문: 이미 기록이 있거나 이미 답한 사람에게는 묻지 않습니다')
+def t_first_questions_not_asked(env):
+    cases = [make_doc(make_records(5), [], settings={'consent': CONSENT}),                    # 기록이 있는 기존 사용자
+             make_doc([], make_body(5), settings={'consent': CONSENT}),                       # 몸 기록만 있는 사용자
+             make_doc([], [], settings={'consent': CONSENT, 'firstQ': True})]                 # 이미 답한 사용자
+    for doc in cases:
+        page = env.new_page(db={'logs/' + UID: doc})
+        check(not overlay_open(page, 'pl-firstq-overlay'), '묻지 않아야 하는 사람에게 첫 질문이 떴습니다')
+        no_errors(page)
+        page.context.close()
+
+
+@test('설정: 주로 하는 운동·몸 목표를 고르면 저장되고 다시 열어도 그대로이며, 이상한 값은 쓰이지 않습니다')
+def t_settings_main_type_goal(env):
+    page = env.new_page(db=standard_db(20))
+    page.evaluate("plOpenSettings()")
+    eq(page.evaluate("[...document.querySelectorAll('#s-main-type option')].map(o=>o.textContent)"), ['정하지 않음'] + page.evaluate("PL_TYPES"), '주로 하는 운동 목록')
+    page.select_option('#s-main-type', '러닝')
+    page.select_option('#s-body-goal', 'keep')
+    page.evaluate("plSaveSettings()")
+    settle(page)
+    s = server(page)['settings']
+    eq((s.get('mainType'), s.get('bodyGoal'), s.get('consent', {}).get('v')), ('러닝', 'keep', 1), '저장된 값(동의 기록은 그대로)')
+    page.reload()
+    wait_ready(page)
+    page.evaluate("plOpenSettings()")
+    eq((page.input_value('#s-main-type'), page.input_value('#s-body-goal')), ('러닝', 'keep'), '다시 연 설정')
+    page.select_option('#s-main-type', '')
+    page.select_option('#s-body-goal', '')
+    page.evaluate("plSaveSettings()")
+    settle(page)
+    s = server(page)['settings']
+    check(s.get('mainType') is None and s.get('bodyGoal') is None, f'정하지 않음으로 되돌렸는데 값이 남았습니다: {s}')
+    page.evaluate("PL_SETTINGS.mainType = '이상한 운동'")
+    eq(page.evaluate("plMainType()"), None, '목록에 없는 종류는 쓰이지 않아야 함')
+    no_errors(page)
+
+
+@test('계정 삭제: 취소 → 구글 본인 확인 → 서버 기록 비우기 → 로그인 정보 삭제 → 이 기기에 남은 것 지우기 → 로그인 화면')
+def t_account_delete_ok(env):
+    page = env.new_page(db=standard_db(20))
+    page.evaluate("localStorage.setItem('pl-api-key','fake-api-key-for-test'); localStorage.setItem('pl-pending:test-uid','[]')")
+    page.evaluate("plOpenSettings()")
+    page.click('#pl-close-account-zone button')
+    check('정말 계정을 삭제' in page.inner_text('#pl-close-account-zone'), '한 번 더 묻는 화면이 없습니다')
+    page.get_by_role('button', name='취소', exact=True).click()
+    check('정말' not in page.inner_text('#pl-close-account-zone'), '취소했는데 확인 화면이 남았습니다')
+    eq(page.evaluate("window.__fake.log.authDeleted.length"), 0, '취소했을 때 삭제된 계정 수')
+    page.click('#pl-close-account-zone button')
+    page.get_by_role('button', name='삭제', exact=True).click()
+    page.wait_for_selector('#login-screen:not(.hide)')
+    log = page.evaluate("window.__fake.log")
+    eq(log['authDeleted'], ['test-uid'], '삭제된 로그인 계정')
+    check(log['reauth'] >= 1, '삭제 전에 본인 확인을 하지 않았습니다')
+    doc = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+    if env.rules['allowDelete']:
+        check(doc is None, '삭제를 허용하는 규칙인데 문서가 남았습니다')
+    else:
+        check(doc is not None and doc['workoutsJson'] == '[]' and doc['bodyLogsJson'] == '[]' and 'settingsJson' not in doc, f'서버 기록이 비워지지 않았습니다: {doc}')
+    eq(page.evaluate("localStorage.getItem('pl-api-key')"), None, '기기에 남은 API 키')
+    eq(page.evaluate("localStorage.getItem('pl-pending:test-uid')"), None, '기기에 남은 저장 못 한 변경')
+    eq(page.evaluate("PL_ALL.length + PL_BODYLOGS.length"), 0, '화면의 기록')
+    check('계정과 모든 기록을 삭제' in toast_text(page), '완료 안내가 없습니다: ' + toast_text(page))
+    page.errors = [e for e in page.errors if 'delete all failed' not in e]
+    no_errors(page)
+
+
+@test('계정 삭제: 본인 확인 창을 닫거나 다른 계정으로 확인하면 아무것도 지우지 않습니다')
+def t_account_delete_reauth_cancel(env):
+    for code, word in (('auth/popup-closed-by-user', '본인 확인'), ('auth/popup-blocked', '팝업'), ('auth/user-mismatch', '처음 로그인한')):
+        page = env.new_page(db=standard_db(15))
+        before = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+        page.evaluate("(c)=>{ window.__fake.reauthFail = c; }", code)
+        page.evaluate("plOpenSettings(); plConfirmCloseAccount()")
+        page.get_by_role('button', name='삭제', exact=True).click()
+        page.wait_for_function("document.getElementById('pl-toast').textContent.includes('삭제하지 않았어요')")
+        check(word in toast_text(page), f'{code}: 안내 문구가 이상합니다: {toast_text(page)}')
+        eq(page.evaluate("window.__fake.getDoc('logs/test-uid')"), before, f'{code}: 서버 문서')
+        eq(page.evaluate("window.__fake.log.authDeleted.length"), 0, f'{code}: 삭제된 계정 수')
+        eq(writes(page), 0, f'{code}: 서버 쓰기 횟수')
+        check(page.is_visible('#pl-close-account-zone button'), f'{code}: 단추가 처음 모양으로 돌아오지 않았습니다')
+        check(not page.is_visible('#login-screen'), f'{code}: 로그아웃됐습니다')
+        page.errors = [e for e in page.errors if 'reauth failed' not in e]
+        no_errors(page)
+        page.context.close()
+
+
+@test('계정 삭제: 로그인 정보 삭제가 최근 로그인 오류로 거절되면 본인 확인을 한 번 더 하고 다시 삭제합니다')
+def t_account_delete_retry_recent_login(env):
+    page = env.new_page(db=standard_db(10), require_recent=True)
+    page.evaluate("window.__fake.failAuthDelete('auth/requires-recent-login', 1)")
+    page.evaluate("plOpenSettings(); plConfirmCloseAccount()")
+    page.get_by_role('button', name='삭제', exact=True).click()
+    page.wait_for_selector('#login-screen:not(.hide)')
+    log = page.evaluate("window.__fake.log")
+    eq(log['authDeleted'], ['test-uid'], '삭제된 로그인 계정')
+    eq(log['reauth'], 2, '본인 확인 횟수(처음 + 다시)')
+    page.errors = [e for e in page.errors if 'account delete failed' not in e]
+    no_errors(page)
+
+
+@test('계정 삭제: 로그인 정보 삭제만 실패하면 기록은 이미 비웠다고 알리고, 다시 누르면 마칩니다')
+def t_account_delete_auth_fail_then_retry(env):
+    page = env.new_page(db=standard_db(10))
+    page.evaluate("window.__fake.failAuthDelete('auth/network-request-failed', 1)")
+    page.evaluate("plOpenSettings(); plConfirmCloseAccount()")
+    page.get_by_role('button', name='삭제', exact=True).click()
+    page.wait_for_function("document.getElementById('pl-toast').textContent.includes('로그인 정보 삭제는 마치지 못했어요')")
+    eq(page.evaluate("window.__fake.log.authDeleted.length"), 0, '아직 삭제되지 않은 계정')
+    eq(page.evaluate("PL_ALL.length"), 0, '화면의 기록(이미 지웠으니 비어야 함)')
+    doc = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+    check(doc is None or doc['workoutsJson'] == '[]', '서버 기록이 비워지지 않았습니다')
+    check(not page.is_visible('#login-screen'), '아직 로그인된 상태여야 합니다')
+    page.click('#pl-close-account-zone button')
+    page.get_by_role('button', name='삭제', exact=True).click()
+    page.wait_for_selector('#login-screen:not(.hide)')
+    eq(page.evaluate("window.__fake.log.authDeleted"), ['test-uid'], '다시 눌러 삭제된 계정')
+    page.errors = [e for e in page.errors if 'account delete failed' not in e]
+    no_errors(page)
+
+
+@test('계정 삭제: 서버 기록을 지우지 못하면 로그인 정보는 지우지 않고 알립니다')
+def t_account_delete_wipe_fail(env):
+    page = env.new_page(db=standard_db(10))
+    before = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+    page.evaluate("window.__fake.failNext('delete','unavailable',1); window.__fake.failNext('commit','unavailable',1)")
+    page.evaluate("plOpenSettings(); plConfirmCloseAccount()")
+    page.get_by_role('button', name='삭제', exact=True).click()
+    page.wait_for_function("document.getElementById('pl-toast').textContent.includes('기록을 지우지 못했어요')")
+    eq(page.evaluate("window.__fake.log.authDeleted.length"), 0, '삭제된 로그인 계정 수')
+    eq(page.evaluate("window.__fake.getDoc('logs/test-uid')"), before, '서버 문서')
+    eq(page.evaluate("PL_ALL.length"), 10, '화면의 기록은 그대로')
+    check(not page.is_visible('#login-screen'), '로그아웃됐습니다')
+    page.errors = [e for e in page.errors if 'account wipe failed' not in e]
+    no_errors(page)
+
+
+def enter_demo(env, **kw):
+    page = env.new_page(user=None, wait=False, **kw)
+    page.wait_for_selector('#login-screen:not(.hide)')
+    page.click('.login-demo')
+    page.wait_for_function("PL_DEMO===true && PL_LOADED===true")
+    return page
+
+
+LS_KEYS = "Object.keys(localStorage).filter(k=>!k.startsWith('__fake')).sort()"
+
+
+@test('둘러보기: 로그인 없이 예시 기록으로 네 화면이 보이고, 서버·이 기기 어디에도 쓰지 않습니다')
+def t_demo_enter(env):
+    page = env.new_page(user=None, wait=False)
+    page.wait_for_selector('#login-screen:not(.hide)')
+    keys_before = page.evaluate(LS_KEYS)
+    page.click('.login-demo')
+    page.wait_for_function("PL_DEMO===true && PL_LOADED===true")
+    check(not page.is_visible('#login-screen'), '둘러보기를 눌렀는데 로그인 화면이 남았습니다')
+    check(page.is_visible('#pl-demo-banner') and '저장되지 않아요' in page.inner_text('#pl-demo-banner'), '둘러보기 안내 띠가 없습니다')
+    info = page.evaluate("({n:PL_ALL.length, body:PL_BODYLOGS.length, sample:PL_ALL.every(w=>w.sample===true), goal:PL_SETTINGS.bodyGoal})")
+    check(info['n'] >= 25 and info['body'] >= 8 and info['sample'], f'예시 기록이 이상합니다: {info}')
+    for tab in ('today', 'add', 'history', 'stats'):
+        page.evaluate("(t)=>plGoTab(t)", tab)
+        page.wait_for_timeout(60)
+    txt = screen_text(page)
+    check('undefined' not in txt and 'NaN' not in txt and 'null' not in txt, '화면에 undefined/NaN/null 이 보입니다')
+    check(len(txt) > 300, '화면이 비어 있습니다')
+    shot(page, 'demo-today-390')
+    eq(writes(page), 0, '서버 쓰기 횟수')
+    eq(page.evaluate("window.__fake.log.reads.length"), 0, '서버 읽기 횟수')
+    eq(page.evaluate(LS_KEYS), keys_before, '이 기기 저장소의 키')
+    no_errors(page)
+
+
+@test('둘러보기: 저장하려는 모든 동작이 막히고 안내가 뜨며, AI 코칭은 바깥으로 요청하지 않습니다')
+def t_demo_blocks_everything(env):
+    page = enter_demo(env)
+    page.evaluate("localStorage.setItem('pl-api-key','fake-api-key-for-test')")
+    keys_before = page.evaluate(LS_KEYS)
+    n = page.evaluate("PL_ALL.length")
+    nb = page.evaluate("PL_BODYLOGS.length")
+    page.evaluate("""async () => {
+      const calls = [plQuickRecord, plUndoQuickRecord, plMarkRest, plUnmarkRest, plSaveWorkout, plSaveStrength, plSaveBodyLog, plSaveSettings,
+        plDeleteAllData, plCloseAccount, plMigrateFromSettings, plSeedWeek, plDeleteSamples, plOpenImport, plOpenBodyImport, plGenerateAiCoaching,
+        plUndoDeleteWorkout, ()=>plDeleteWorkout(PL_ALL[0].id)];
+      for(const f of calls){ try{ await f(); }catch(e){ window.__demoErr = String(e); } }
+      return plCommit({t:'put', rec:{id:'w_x', date:'2026-12-10', type:'걷기', duration:10, zones:[0,0,0,0,0], memo:''}});
+    }""")
+    eq(page.evaluate("window.__demoErr || null"), None, '막은 동작이 오류를 냈습니다')
+    eq(page.evaluate("plCommit({t:'del', id:PL_ALL[0].id})"), False, '둘러보기 중 plCommit 의 반환값')
+    eq((page.evaluate("PL_ALL.length"), page.evaluate("PL_BODYLOGS.length"), page.evaluate("PL_PENDING.length")), (n, nb, 0), '기록 수·쌓인 변경')
+    for oid in ('pl-settings-overlay', 'pl-import-overlay', 'pl-bimport-overlay', 'pl-consent-overlay', 'pl-firstq-overlay'):
+        check(not overlay_open(page, oid), f'둘러보는 중에 {oid} 가 열렸습니다')
+    check('저장하지 않아요' in toast_text(page), '막았다는 안내가 없습니다: ' + toast_text(page))
+    eq(writes(page), 0, '서버 쓰기 횟수')
+    eq(page.evaluate(LS_KEYS), keys_before, '이 기기 저장소의 키')
+    no_errors(page)
+
+
+@test('둘러보기: 로그인하고 시작하기를 누르면 예시 기록이 사라지고 로그인 화면으로 돌아가며, 로그인하면 내 기록만 보입니다')
+def t_demo_exit_then_login(env):
+    db = {'logs/' + UID: make_doc(make_records(12), [], settings={'dailyGoal': 30, 'consent': CONSENT, 'firstQ': True})}
+    page = env.new_page(db=db, user=None, wait=False)
+    page.wait_for_selector('#login-screen:not(.hide)')
+    page.click('.login-demo')
+    page.wait_for_function("PL_DEMO===true && PL_LOADED===true")
+    page.click('#pl-demo-banner button')
+    page.wait_for_selector('#login-screen:not(.hide)')
+    eq(page.evaluate("({d:PL_DEMO, n:PL_ALL.length, b:PL_BODYLOGS.length, l:PL_LOADED})"), {'d': False, 'n': 0, 'b': 0, 'l': False}, '나온 뒤 상태')
+    check(not page.is_visible('#pl-demo-banner'), '안내 띠가 남았습니다')
+    page.click('.google-btn')
+    wait_ready(page)
+    st = state(page)
+    eq(len(st['all']), 12, '로그인 뒤 기록 수')
+    check(not any(w.get('sample') or str(w['id']).startswith('demo_') for w in st['all']), '예시 기록이 내 기록에 섞였습니다')
+    check(not page.evaluate("PL_DEMO") and not page.is_visible('#pl-demo-banner'), '로그인했는데 둘러보기 상태가 남았습니다')
+    no_errors(page)
+
+
+@test('로그아웃: 동의·첫 질문 화면이 열린 채 로그아웃돼도 로그인 화면 위에 남지 않습니다')
+def t_logout_closes_notice_overlays(env):
+    page = env.new_page(db=new_user_db(), onboarding_seen=False)
+    check(overlay_open(page, 'pl-consent-overlay'), '동의 화면이 떠야 합니다')
+    page.evaluate("firebase.auth().signOut()")
+    page.wait_for_selector('#login-screen:not(.hide)')
+    for oid in ('pl-consent-overlay', 'pl-firstq-overlay', 'pl-onboarding-overlay'):
+        check(not overlay_open(page, oid), f'로그아웃했는데 {oid} 가 남았습니다')
+    check(page.evaluate("document.elementFromPoint(window.innerWidth/2, 120).closest('#login-screen') !== null"), '로그인 화면이 가려졌습니다')
+    no_errors(page)
+
+
+@test('둘러보기: 둘러보는 중에 로그인이 되면 둘러보기를 끝내고 내 기록을 보여 줍니다. 새로고침하면 로그인 화면입니다')
+def t_demo_login_while_demo_and_reload(env):
+    db = {'logs/' + UID: make_doc(make_records(9), [], settings={'dailyGoal': 30, 'consent': CONSENT, 'firstQ': True})}
+    page = env.new_page(db=db, user=None, wait=False)
+    page.wait_for_selector('#login-screen:not(.hide)')
+    page.click('.login-demo')
+    page.wait_for_function("PL_DEMO===true && PL_LOADED===true")
+    page.evaluate("firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())")
+    page.wait_for_function("PL_DEMO===false && PL_LOADED===true && PL_ALL.length===9")
+    check(not page.is_visible('#pl-demo-banner'), '로그인했는데 안내 띠가 남았습니다')
+    page.evaluate("firebase.auth().signOut()")
+    page.wait_for_selector('#login-screen:not(.hide)')
+    page.click('.login-demo')
+    page.wait_for_function("PL_DEMO===true")
+    page.reload()
+    page.wait_for_selector('#login-screen:not(.hide)')
+    eq(page.evaluate("PL_DEMO"), False, '새로고침 뒤 둘러보기 상태')
+    no_errors(page)
+
+
+@test('로그인 화면: 동기화 코드 칸이 없고 "동의로 간주" 문구가 없으며, 둘러보기·처리방침 링크가 있습니다')
+def t_login_screen_content(env):
+    page = env.new_page(user=None, wait=False)
+    page.wait_for_selector('#login-screen:not(.hide)')
+    txt = page.inner_text('#login-screen')
+    check('로그인 없이 둘러보기' in txt and '개인정보처리방침' in txt and 'Google' in txt, '로그인 화면 안내가 모자랍니다')
+    check('간주' not in txt and '동기화 코드' not in txt, '예전 문구가 남았습니다: ' + txt)
+    eq(page.evaluate("!!document.querySelector('#login-screen #pl-migrate-code')"), False, '로그인 화면의 코드 입력칸')
+    eq(page.evaluate("!!document.querySelector('#pl-settings-overlay #pl-migrate-wrap #pl-migrate-code')"), True, '설정 화면의 코드 입력칸')
+    href = page.get_attribute('#login-screen a[href*="privacy"]', 'href')
+    check(href == './privacy.html', f'처리방침 링크가 이상합니다: {href}')
+    no_errors(page)
+
+
+@test('설정: 예전 동기화 코드 가져오기는 기록을 불러온 뒤에만 되고, 서버 규칙이 막으면 알리고 아무것도 바꾸지 않습니다')
+def t_migrate_code_in_settings(env):
+    page = env.new_page(db=standard_db(10))
+    before = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+    page.evaluate("plOpenSettings()")
+    page.evaluate("plMigrateFromSettings()")                                          # 코드를 안 넣고 누름
+    check('코드를 입력' in toast_text(page), '코드 없이 눌렀을 때 안내가 없습니다: ' + toast_text(page))
+    page.evaluate("document.getElementById('pl-migrate-wrap').open = true")
+    page.fill('#pl-migrate-code', 'OLDCODE1')
+    page.evaluate("plMigrateFromSettings()")
+    page.wait_for_function("document.getElementById('pl-toast').textContent.includes('가져오지 못했어요')")
+    eq(page.input_value('#pl-migrate-code'), '', '누른 뒤 입력칸')
+    eq(writes(page), 0, '서버 쓰기 횟수')
+    eq(page.evaluate("window.__fake.getDoc('logs/test-uid')"), before, '서버 문서')
+    page.errors = [e for e in page.errors if 'migration failed' not in e]
+    no_errors(page)
+
+
+@test('화면: 불러오기에 실패한 상태에서는 예전 코드 가져오기가 열리지 않습니다')
+def t_migrate_blocked_when_load_failed(env):
+    page = env.new_page(db=standard_db(10))
+    page.evaluate("window.__fake.failNext('get','unavailable',1)")
+    page.evaluate("plLoad()")
+    page.wait_for_function("PL_LOAD_FAILED===true")
+    page.evaluate("document.getElementById('pl-migrate-code').value='OLDCODE1'")
+    page.evaluate("plMigrateFromSettings()")
+    check('아직 불러오지 못했어요' in toast_text(page), '불러오기 실패 중 안내가 없습니다: ' + toast_text(page))
+    page.errors = [e for e in page.errors if 'load failed' not in e]
+    no_errors(page)
+
+
+@test('화면: 로그인·동의·첫 질문·둘러보기 띠가 폭 390·320, 어두운 화면, 큰 글자에서 넘치지 않고 누르는 곳이 44px 이상입니다')
+def t_new_screens_layout(env):
+    for vw, dark, big in ((390, False, None), (320, False, None), (390, True, None), (320, False, '26px'), (375, True, '23px')):
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        page = env.new_page(user=None, wait=False, viewport=(vw, 780), dark=dark)
+        page.wait_for_selector('#login-screen:not(.hide)')
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        audit(page, '#login-screen', f'로그인 화면 {label}')
+        if vw == 320 and big:
+            # 가장 큰 글자에서도 로그인 화면이 스크롤로 끝까지 닿아야 해요(아래 단추·링크가 잘리지 않음)
+            r = page.evaluate("""()=>{const s=document.getElementById('login-screen');const l=s.querySelector('a.link-row');
+              l.scrollIntoView();const b=l.getBoundingClientRect();return {ok:b.bottom<=window.innerHeight+1&&b.top>=0, sh:s.scrollHeight, ch:s.clientHeight}}""")
+            check(r['ok'], f'큰 글자에서 로그인 화면 아래쪽 링크에 닿지 못합니다: {r}')
+        shot(page, f'login-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        page.click('.login-demo')
+        page.wait_for_function("PL_DEMO===true")
+        audit(page, '#pl-demo-banner', f'둘러보기 띠 {label}')
+        audit(page, '#scr-today', f'둘러보기 홈 {label}')
+        page.context.close()
+        page = env.new_page(db=new_user_db(), viewport=(vw, 780), dark=dark)
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        check(overlay_open(page, 'pl-consent-overlay'), '동의 화면이 안 떴습니다')
+        audit(page, '#pl-consent-overlay', f'동의 화면 {label}')
+        hs = page.evaluate("[...document.querySelectorAll('#pl-consent-overlay label.bi-check')].map(l=>Math.round(l.getBoundingClientRect().height))")
+        check(hs and min(hs) >= 44, f'동의 체크 줄이 44px보다 낮습니다: {hs}')
+        shot(page, f'consent-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        agree(page)
+        check(overlay_open(page, 'pl-firstq-overlay'), '첫 질문이 안 떴습니다')
+        audit(page, '#pl-firstq-overlay', f'첫 질문 {label}')
+        page.click('#pl-fq-type .chip >> nth=0')
+        shot(page, f'firstq-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        page.context.close()
+
+
+@test('처리방침: 필요한 항목이 모두 있고 확인하지 못한 주장이 없으며, 동의 화면과 같은 말을 합니다')
+def t_privacy_policy_content(env):
+    t = (ROOT / 'privacy.html').read_text(encoding='utf-8')
+    body = re.sub(r'<style.*?</style>', '', t, flags=re.S)
+    body = re.sub(r'<[^>]+>', ' ', body)
+    for w in ['2026년 12월 16일', '만 14세', '민감정보', '별도 화면', 'Anthropic', 'Google', 'GitHub', '국외', '계정 삭제', '모든 데이터 삭제', '이 기기',
+              '체감 강도', 'API 키', '국번 없이 118', '1833-6972', '국번 없이 1301', '국번 없이 182',
+              'github.com/ljcletter-byte/bakgong-log/issues', '보호책임자', '의료기기', '확인하지 못했습니다']:
+        check(w in body, f'처리방침에 "{w}" 가 없습니다')
+    check(not re.search(r'서울 리전(의|에|\s*서버)', body), '확인하지 못한 "서울 리전 저장" 주장이 남았습니다')
+    for w in ['모든 정보를 암호화', '100% 안전', '절대']:
+        check(w not in body, f'과장된 표현이 있습니다: {w}')
+    # 동의 화면(앱)과 처리방침이 같은 사실을 말하는지: 둘 다 Anthropic·국외·최근 운동 10개를 언급
+    app = (ROOT / 'index.html').read_text(encoding='utf-8')
+    cs = re.search(r'id="pl-consent-overlay".*?id="pl-firstq-overlay"', app, re.S).group(0)
+    for w in ['Anthropic', '국외', '10개', '계정 삭제', '만 14세']:
+        check(w in cs and w in body, f'동의 화면과 처리방침이 "{w}" 를 함께 말하지 않습니다')
+
+
+@test('처리방침: 폭 390·320, 밝게·어둡게, 큰 글자에서 가로로 넘치지 않고 글자가 12px 이상이며 링크가 열립니다')
+def t_privacy_policy_layout(env):
+    for vw, dark, big in ((390, False, None), (320, False, None), (390, True, None), (320, True, '26px')):
+        page = env.new_page(wait=False, viewport=(vw, 780), dark=dark, url_suffix='privacy.html')
+        page.wait_for_selector('h1')
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        r = page.evaluate("""()=>{const out={over:document.documentElement.scrollWidth>window.innerWidth+1,tiny:[],clip:[]};
+          document.querySelectorAll('body *').forEach(el=>{const cs=getComputedStyle(el);if(cs.display==='none')return;
+            const own=Array.from(el.childNodes).some(n=>n.nodeType===3&&n.textContent.trim());
+            if(own){const fs=parseFloat(cs.fontSize);if(fs<11.9)out.tiny.push(el.textContent.trim().slice(0,16)+' '+fs);
+              const b=el.getBoundingClientRect();if(b.right>window.innerWidth+1||b.left<-1)out.clip.push(el.textContent.trim().slice(0,16))}});
+          const back=document.querySelector('a.back').getBoundingClientRect();out.backH=back.height;return out}""")
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본"}'
+        check(not r['over'], f'{label}: 가로로 넘칩니다')
+        check(not r['tiny'], f'{label}: 12px보다 작은 글자: {r["tiny"][:4]}')
+        check(not r['clip'], f'{label}: 화면 밖 글자: {r["clip"][:4]}')
+        check(r['backH'] >= 43.5, f'{label}: 돌아가기 링크가 44px보다 낮습니다: {r["backH"]}')
+        shot(page, f'privacy-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        page.context.close()
+    page = env.new_page(wait=False, url_suffix='privacy.html')
+    page.wait_for_selector('h1')
+    eq(page.get_attribute('a.back', 'href'), './index.html', '돌아가기 링크')
     no_errors(page)
 
 
