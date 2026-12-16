@@ -925,7 +925,8 @@ svg text{font-variant-numeric:tabular-nums;}
       <button class="btn-sm" style="flex:1;" onclick="plExportJSON()">JSON 내보내기</button>
       <button class="btn-sm" style="flex:1;" onclick="plExportCSV()">CSV 내보내기</button>
     </div>
-    <div style="font-size:var(--fs-1);color:var(--text-faint);margin-bottom:8px;">삭제 전 백업을 추천해요.</div>
+    <button type="button" class="btn-sm" style="width:100%;margin-bottom:8px;" onclick="plOpenImport()">JSON 가져오기 (백업 되돌리기)</button>
+    <div style="font-size:var(--fs-1);color:var(--text-faint);margin-bottom:8px;">삭제 전 백업을 추천해요. JSON 백업은 ‘가져오기’로 다시 넣을 수 있어요(CSV는 엑셀용이라 가져올 수 없어요).</div>
     <div id="pl-usage-line" style="font-size:var(--fs-1);color:var(--text-faint);margin-bottom:14px;"></div>
     <button type="button" class="btn-secondary" id="pl-del-samples-btn" style="display:none;margin-bottom:14px;" onclick="plDeleteSamples()">예시 기록 모두 지우기</button>
     <div id="pl-delete-account-zone"></div>
@@ -951,6 +952,13 @@ svg text{font-variant-numeric:tabular-nums;}
     <div class="ov-hdr"><div class="ov-title" id="pl-bimport-title">체중 가져오기</div><button class="ov-close" onclick="plCloseBodyImport()" aria-label="닫기">×</button></div>
     <input type="file" id="pl-bi-file" class="vis-hide" onchange="plBiFileChosen(this)" aria-label="건강 앱 내보내기 파일 고르기">
     <div id="pl-bi-body"></div>
+  </div>
+
+  <!-- JSON 가져오기 오버레이 -->
+  <div class="overlay" id="pl-import-overlay" role="dialog" aria-modal="true" aria-labelledby="pl-import-title">
+    <div class="ov-hdr"><div class="ov-title" id="pl-import-title">백업 가져오기</div><button class="ov-close" onclick="plCloseImport()" aria-label="닫기">×</button></div>
+    <input type="file" id="pl-import-file" class="vis-hide" accept=".json,application/json" onchange="plImportFileChosen(this)" aria-label="박동일지 백업 파일(JSON) 고르기">
+    <div id="pl-import-body"></div>
   </div>
 
   <!-- 온보딩 오버레이 -->
@@ -993,6 +1001,37 @@ let PL_STRENGTH = [];
 let PL_RESTS = [];
 let PL_BODYLOGS = [];
 function plIsAero(w){ return !!w && w.type!==PL_STRENGTH_T && w.type!==PL_REST_T; }
+
+// ── 저장 크기 줄이기 ─────────────────────────────────────────────────────────
+// 비어 있는 칸(null·빈 글·false, 0만 든 심박 구간)은 서버에 저장하지 않고, 읽을 때 원래 모양으로 되돌려요.
+// 그래서 화면 코드는 예전과 똑같은 모양의 기록을 보고, 서버 문서의 글자 수만 약 40% 줄어요(한도에 닿는 시점이 늦춰짐).
+// 0·빈 글이 아닌 값은 절대 빼지 않아요(예: 불편감 0 = '없음', 떨어뜨린 횟수 0). 아래 목록에 없는 칸도 건드리지 않아요.
+const PL_REC_DEFAULTS = {
+  startTime:null, endTime:null, avgHr:null, maxHr:null, kcalActive:null, kcalTotal:null,
+  avgSpeed:null, distance:null, rpe:null, memo:'', hadWarmup:false, kcalEstimated:false,
+  hoopKg:null, hoopCm:null, hoopDir:null, maxStreakMin:null, drops:null, discomfort:null
+};
+function plIsZeroZones(z){
+  return Array.isArray(z) && z.length===5 && z.every(function(n){ return n===0; });
+}
+function plCompactRec(w){
+  if(!w || typeof w!=='object' || Array.isArray(w)) return w;
+  const out = {};
+  Object.keys(w).forEach(function(k){
+    const v = w[k];
+    if(k==='zones'){ if(plIsZeroZones(v)) return; }
+    else if(Object.prototype.hasOwnProperty.call(PL_REC_DEFAULTS, k) && v===PL_REC_DEFAULTS[k]) return;
+    out[k] = v;
+  });
+  return out;
+}
+function plExpandRec(w){
+  if(!w || typeof w!=='object' || Array.isArray(w)) return w;
+  const out = Object.assign({}, w);
+  Object.keys(PL_REC_DEFAULTS).forEach(function(k){ if(out[k]===undefined) out[k] = PL_REC_DEFAULTS[k]; });
+  if(out.zones===undefined) out.zones = [0,0,0,0,0];
+  return out;
+}
 function plCleanStrength(w){
   const clean = [];
   (Array.isArray(w.exercises) ? w.exercises : []).forEach(function(e){
@@ -1004,7 +1043,7 @@ function plCleanStrength(w){
 }
 function plSplitRecs(list){
   PL_ALL = (list||[]).filter(function(w){ return w && typeof w==='object' && typeof w.date==='string'; })
-    .map(function(w){ return w.type===PL_STRENGTH_T ? plCleanStrength(w) : w; });
+    .map(function(w){ return plExpandRec(w.type===PL_STRENGTH_T ? plCleanStrength(w) : w); });
   PL_WORKOUTS = PL_ALL.filter(plIsAero);
   PL_STRENGTH = PL_ALL.filter(function(w){ return w.type===PL_STRENGTH_T; });
   PL_RESTS = PL_ALL.filter(function(w){ return w.type===PL_REST_T; });
@@ -1186,11 +1225,261 @@ function plDownloadBlob(content, mime, filename){
   URL.revokeObjectURL(url);
 }
 
+// ── JSON 백업: 내보내기 · 가져오기 ───────────────────────────────────────────
+// 내보내기 파일(version 2) = { app, version, exportedAt, workouts:[운동·근력·쉬는 날], bodyLogs:[몸 기록] }.
+// 예전 파일(운동 기록만 든 목록)도 가져와요. 목표·키·나이 같은 '설정'은 담지도, 가져오지도 않아요(지금 설정을 덮어쓰지 않으려고).
+// 가져오기는 '더하기만' 해요: 이미 있는 기록(같은 id의 운동, 같은 날짜의 몸 기록)은 그대로 두고 없는 것만 넣어서,
+// 같은 파일을 몇 번 가져와도 결과가 같아요. 파일 내용은 믿을 수 없는 데이터로 보고, 칸마다 종류·범위를 검사해
+// 알려진 칸만 새 객체로 옮겨요(모르는 칸·이상한 값은 버려요).
+const PL_IMPORT_MAX_BYTES = 10*1024*1024;   // 파일 크기 한도
+const PL_IMPORT_MAX_RECS = 20000;           // 운동·몸 기록 각각의 개수 한도
+const PL_IMPORT_TYPES = PL_TYPES.concat([PL_STRENGTH_T, PL_REST_T]);
+const PL_IMPORT_HOOP_DIRS = ['오른쪽','왼쪽','양방향'];
+
 function plExportJSON(){
-  if(PL_ALL.length===0){ plToast('내보낼 기록이 없어요'); return; }
-  const dataStr = JSON.stringify(PL_ALL, null, 2);
-  plDownloadBlob(dataStr, 'application/json', '박동일지_백업_'+plToday()+'.json');
-  plToast('JSON으로 내보냈어요');
+  if(PL_ALL.length===0 && PL_BODYLOGS.length===0){ plToast('내보낼 기록이 없어요'); return; }
+  const data = { app:'bakgong-log', version:2, exportedAt:new Date().toISOString(), workouts:PL_ALL, bodyLogs:PL_BODYLOGS };
+  plDownloadBlob(JSON.stringify(data, null, 2), 'application/json', '박동일지_백업_'+plToday()+'.json');
+  plToast('JSON으로 내보냈어요 (운동 '+PL_ALL.length+'개 · 몸 기록 '+PL_BODYLOGS.length+'일)');
+}
+
+function plImpNum(v, min, max){ return (typeof v==='number' && isFinite(v) && v>=min && v<=max) ? v : null; }
+function plImpIsoDate(s){
+  if(typeof s!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const y = +s.slice(0,4), m = +s.slice(5,7), d = +s.slice(8,10);
+  if(y<2000 || y>2100) return null;
+  const t = new Date(y, m-1, d);
+  return (t.getFullYear()===y && t.getMonth()===m-1 && t.getDate()===d) ? s : null;
+}
+function plImpTime(s){ return (typeof s==='string' && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(s)) ? s : null; }
+function plImpId(s){ return (typeof s==='string' && /^[A-Za-z0-9_.:\-]{1,64}$/.test(s)) ? s : null; }
+
+// 운동·근력·쉬는 날 기록 하나를 검사해서 새 객체로 돌려줘요. 쓸 수 없으면 null.
+function plImportCleanWorkout(r){
+  if(!r || typeof r!=='object' || Array.isArray(r)) return null;
+  const id = plImpId(r.id), date = plImpIsoDate(r.date);
+  if(!id || !date || PL_IMPORT_TYPES.indexOf(r.type)<0) return null;
+  const isStr = r.type===PL_STRENGTH_T, isRest = r.type===PL_REST_T;
+  const duration = (isStr || isRest) ? 0 : plImpNum(r.duration, 0, 1440);
+  if(duration===null) return null;
+  const out = {
+    id:id, date:date, type:r.type,
+    startTime:plImpTime(r.startTime), endTime:plImpTime(r.endTime), duration:duration,
+    avgHr:plImpNum(r.avgHr,20,260), maxHr:plImpNum(r.maxHr,20,260),
+    kcalActive:plImpNum(r.kcalActive,0,20000), kcalTotal:plImpNum(r.kcalTotal,0,20000),
+    avgSpeed:plImpNum(r.avgSpeed,0,200), distance:plImpNum(r.distance,0,1000),
+    zones:(Array.isArray(r.zones) && r.zones.length===5 && r.zones.every(function(n){ return plImpNum(n,0,100000)!==null; })) ? r.zones.slice() : [0,0,0,0,0],
+    rpe:plImpNum(r.rpe,1,10),
+    memo:(typeof r.memo==='string' ? r.memo.slice(0,2000) : ''),
+    hadWarmup:r.hadWarmup===true, kcalEstimated:r.kcalEstimated===true,
+    hoopKg:plImpNum(r.hoopKg,0,20), hoopCm:plImpNum(r.hoopCm,0,300),
+    hoopDir:(PL_IMPORT_HOOP_DIRS.indexOf(r.hoopDir)>-1 ? r.hoopDir : null),
+    maxStreakMin:plImpNum(r.maxStreakMin,0,1440), drops:plImpNum(r.drops,0,999),
+    discomfort:((r.discomfort===0 || r.discomfort===1 || r.discomfort===2) ? r.discomfort : null)
+  };
+  if(r.quick===true) out.quick = true;
+  if(r.sample===true) out.sample = true;
+  if(isStr){
+    const ex = [];
+    (Array.isArray(r.exercises) ? r.exercises.slice(0,30) : []).forEach(function(e){
+      if(!e || typeof e!=='object' || typeof e.name!=='string' || !e.name.trim()) return;
+      const sets = (Array.isArray(e.sets) ? e.sets.slice(0,50) : []).filter(function(n){ return typeof n==='number' && isFinite(n) && n>0 && n<=100000; });
+      if(sets.length) ex.push({ name:e.name.trim().slice(0,40), unit:(e.unit==='초' ? '초' : '회'), sets:sets });
+    });
+    if(!ex.length) return null;
+    out.exercises = ex;
+  }
+  return out;
+}
+
+// 몸 기록 하나 검사. id가 없으면 날짜로 만들어서(같은 파일을 또 가져와도 같은 id) 몇 번 가져와도 결과가 같게 해요.
+function plImportCleanBody(b){
+  if(!b || typeof b!=='object' || Array.isArray(b)) return null;
+  const date = plImpIsoDate(b.date);
+  if(!date) return null;
+  const weight = plImpNum(b.weight,20,300), restingHr = plImpNum(b.restingHr,25,220), waist = plImpNum(b.waist,30,250);
+  if(weight===null && restingHr===null && waist===null) return null;
+  return { id:(plImpId(b.id) || 'b_'+date), date:date, weight:weight, restingHr:restingHr, waist:waist };
+}
+
+// 파일 글자 → { ok, workouts, bodyLogs, skipped } 또는 { ok:false, code }
+function plImportParse(text){
+  let data;
+  try{ data = JSON.parse(text); }catch(e){ return { ok:false, code:'bad-json' }; }
+  let rawW, rawB = [];
+  if(Array.isArray(data)){ rawW = data; }                                   // 예전 형식: 운동 기록 목록
+  else if(data && typeof data==='object' && (Array.isArray(data.workouts) || Array.isArray(data.bodyLogs))){
+    rawW = Array.isArray(data.workouts) ? data.workouts : [];
+    rawB = Array.isArray(data.bodyLogs) ? data.bodyLogs : [];
+  } else return { ok:false, code:'not-backup' };
+  if(rawW.length>PL_IMPORT_MAX_RECS || rawB.length>PL_IMPORT_MAX_RECS) return { ok:false, code:'too-many' };
+  const workouts = [], bodyLogs = [];
+  let skipped = 0;
+  const seenW = new Set(), seenB = new Set();
+  rawW.forEach(function(r){
+    const c = plImportCleanWorkout(r);
+    if(!c){ skipped++; return; }
+    if(seenW.has(c.id)){ skipped++; return; }                                // 파일 안에서 id가 겹치면 첫 번째만
+    seenW.add(c.id); workouts.push(c);
+  });
+  rawB.forEach(function(b){
+    const c = plImportCleanBody(b);
+    if(!c){ skipped++; return; }
+    if(seenB.has(c.date)){ skipped++; return; }
+    seenB.add(c.date); bodyLogs.push(c);
+  });
+  if(!workouts.length && !bodyLogs.length) return { ok:false, code:'empty', skipped:skipped };
+  return { ok:true, workouts:workouts, bodyLogs:bodyLogs, skipped:skipped };
+}
+
+// 지금 기록과 견줘서 무엇을 넣을지 계산. 저장 한도를 넘으면 over에 이유를 담아요.
+function plImportPlan(parsed){
+  const haveW = new Set(PL_ALL.map(function(w){ return w.id; }));
+  const haveB = new Set(PL_BODYLOGS.filter(function(b){ return b && typeof b.date==='string'; }).map(function(b){ return b.date; }));
+  const addW = parsed.workouts.filter(function(w){ return !haveW.has(w.id); });
+  const addB = parsed.bodyLogs.filter(function(b){ return !haveB.has(b.date); });
+  const usedNow = JSON.stringify(PL_ALL.map(plCompactRec)).length;
+  const usedAfter = JSON.stringify(PL_ALL.concat(addW).map(plCompactRec)).length;
+  const bodyAfter = JSON.stringify(PL_BODYLOGS.concat(addB)).length;
+  const plan = { addW:addW, addB:addB, skipW:parsed.workouts.length-addW.length, skipB:parsed.bodyLogs.length-addB.length,
+    pctNow:usedNow/PL_MAX_JSON*100, pctAfter:usedAfter/PL_MAX_JSON*100, over:'' };
+  if(usedAfter>PL_MAX_JSON) plan.over = 'workouts';
+  else if(bodyAfter>PL_BI_BODY_JSON_MAX) plan.over = 'body';
+  return plan;
+}
+
+let PL_IMPORT = null;        // 가져오기 화면 상태 { stage:'start'|'preview'|'error', msg, file, parsed, plan }
+let PL_LAST_IMPORT = null;   // 방금 가져온 것(되돌리기용)
+
+function plImportMsg(code){
+  const m = {
+    'bad-json': '파일을 읽지 못했어요. 박동일지에서 내보낸 JSON 파일(박동일지_백업_날짜.json)이 맞는지 확인해 주세요.',
+    'not-backup': '박동일지 백업 파일이 아닌 것 같아요. 설정의 ‘JSON 내보내기’로 만든 파일을 골라 주세요. (CSV 파일은 가져올 수 없어요)',
+    'too-many': '기록이 너무 많은 파일이에요(운동·몸 기록 각각 '+PL_IMPORT_MAX_RECS+'개까지). 박동일지에서 내보낸 파일이 맞는지 확인해 주세요.',
+    'too-big-file': '파일이 너무 커요(10MB까지). 박동일지에서 내보낸 JSON 파일이 맞는지 확인해 주세요.',
+    'empty': '이 파일에서 가져올 수 있는 기록을 찾지 못했어요.',
+    'read-failed': '파일을 읽는 도중 문제가 생겼어요. 다시 시도해 주세요.'
+  };
+  return m[code] || '파일을 읽는 중 문제가 생겼어요. 다시 시도해 주세요.';
+}
+
+function plOpenImport(){
+  if(!PL_LOADED || PL_LOAD_FAILED){ plToast('기록을 아직 불러오지 못했어요. 잠시 뒤에 다시 눌러주세요'); return; }
+  PL_IMPORT = { stage:'start', msg:'', file:'', parsed:null, plan:null };
+  plCloseSettings();
+  plImportRender();
+  document.getElementById('pl-import-overlay').classList.add('open');
+}
+function plCloseImport(){
+  PL_IMPORT = null;
+  document.getElementById('pl-import-overlay').classList.remove('open');
+}
+
+function plImportFail(code, extra){
+  if(!PL_IMPORT) return;
+  PL_IMPORT.stage = 'error';
+  PL_IMPORT.msg = plImportMsg(code) + (extra ? ' '+extra : '');
+  plImportRender();
+}
+
+function plImportFileChosen(input){
+  const f = input && input.files && input.files[0];
+  if(input) input.value = '';                    // 같은 파일을 다시 골라도 동작하도록
+  if(!PL_IMPORT || !f) return;
+  PL_IMPORT.file = f.name || '';
+  if(f.size > PL_IMPORT_MAX_BYTES){ plImportFail('too-big-file'); return; }
+  const st = PL_IMPORT;
+  const fr = new FileReader();
+  fr.onload = function(){ if(PL_IMPORT===st) plImportGotText(String(fr.result||'')); };
+  fr.onerror = function(){ if(PL_IMPORT===st) plImportFail('read-failed'); };
+  fr.readAsText(f);
+}
+
+function plImportGotText(text){
+  if(!PL_IMPORT) return;
+  const parsed = plImportParse(text);
+  if(!parsed.ok){
+    plImportFail(parsed.code, parsed.skipped ? '(읽을 수 없는 기록 '+parsed.skipped+'개)' : '');
+    return;
+  }
+  PL_IMPORT.parsed = parsed;
+  PL_IMPORT.plan = plImportPlan(parsed);
+  PL_IMPORT.stage = 'preview';
+  plImportRender();
+}
+
+function plImportRender(){
+  const el = document.getElementById('pl-import-body');
+  if(!el || !PL_IMPORT) return;
+  const st = PL_IMPORT;
+  const label = function(t, secondary){ return '<label for="pl-import-file" class="'+(secondary ? 'btn-secondary' : 'btn-primary')+' bi-file-btn">'+t+'</label>'; };
+  let h = '';
+  if(st.stage==='preview'){
+    const p = st.plan, ps = st.parsed;
+    const range = function(list){
+      if(!list.length) return '';
+      const ds = list.map(function(x){ return x.date; }).sort();
+      return plEsc(plDateKo(ds[0]))+' ~ '+plEsc(plDateKo(ds[ds.length-1]));
+    };
+    h += '<div class="bi-card"><div class="bi-big">'+plEsc(st.file||'백업 파일')+'</div>'+
+      '<div class="bi-sub">운동 기록 '+ps.workouts.length+'개 · 몸 기록 '+ps.bodyLogs.length+'일'+(ps.workouts.length ? '<br>'+range(ps.workouts) : '')+'</div></div>';
+    const row = function(kind, what, n, unit){ return '<div><span><span class="nb">'+kind+'</span> <span class="nb">'+what+'</span></span><b>'+n+unit+'</b></div>'; };
+    h += '<div class="bi-rows">'+row('운동 기록', '새로 넣기', p.addW.length, '개')+row('몸 기록', '새로 넣기', p.addB.length, '일')+
+      (p.skipW ? row('운동 기록', '이미 있어 건너뜀', p.skipW, '개') : '')+
+      (p.skipB ? row('몸 기록', '이미 있어 건너뜀', p.skipB, '일') : '')+'</div>';
+    const notes = ['이미 있는 기록은 그대로 두고, 없는 기록만 더해요. 같은 파일을 또 가져와도 겹치지 않아요.',
+      '목표·키·나이 같은 설정은 가져오지 않아요.'];
+    if(ps.skipped) notes.push('읽을 수 없거나 겹치는 기록 '+ps.skipped+'개는 뺐어요.');
+    if(p.addW.length) notes.push('저장 용량: 지금 '+(p.pctNow<1 ? '1% 미만' : '약 '+Math.round(p.pctNow)+'%')+' → 가져온 뒤 '+(p.pctAfter<1 ? '1% 미만' : '약 '+Math.round(p.pctAfter)+'%'));
+    h += '<div class="bi-note">'+notes.map(plEsc).join('<br>')+'</div>';
+    if(p.over){
+      h += '<div class="bi-err" role="alert">'+(p.over==='workouts'
+        ? '가져오면 저장 한도를 넘어서 넣을 수 없어요. 오래된 기록을 정리한 뒤 다시 시도해 주세요.'
+        : '몸 기록이 저장 한도를 넘어서 넣을 수 없어요.')+'</div>';
+    } else if(p.addW.length || p.addB.length){
+      h += '<button type="button" class="btn-primary" onclick="plImportApply()">가져오기</button>';
+    } else {
+      h += '<div class="bi-err" role="alert">새로 넣을 기록이 없어요. (이미 모두 들어 있어요)</div>';
+    }
+    h += label('다른 파일 고르기', true);
+  } else if(st.stage==='error'){
+    h += '<div class="bi-err" role="alert">'+plEsc(st.msg||'')+'</div>'+label('다른 파일 고르기');
+  } else {
+    h += '<div class="bi-lead">설정의 <b>JSON 내보내기</b>로 만든 백업 파일(박동일지_백업_날짜.json)에서 운동 기록과 몸 기록을 다시 넣어 드려요.</div>'+
+      '<div class="bi-note">파일은 이 폰 안에서만 읽고, 확인 화면에서 넣을 기록을 먼저 보여 드려요. 넣은 직후 10초 동안은 ‘되돌리기’를 누를 수 있어요.</div>'+
+      label('파일 고르기');
+  }
+  h += '<button type="button" class="btn-secondary" onclick="plCloseImport()">닫기</button>';
+  el.innerHTML = h;
+}
+
+async function plImportApply(){
+  const st = PL_IMPORT;
+  if(!st || st.stage!=='preview') return;
+  const plan = plImportPlan(st.parsed);          // 미리보기 뒤에 기록이 바뀌었을 수 있으니 한 번 더 계산
+  if(plan.over || (!plan.addW.length && !plan.addB.length)){ st.plan = plan; plImportRender(); return; }
+  PL_LAST_IMPORT = { workoutIds:plan.addW.map(function(w){ return w.id; }), bodyLogs:plan.addB.map(function(b){ return { date:b.date, id:b.id }; }) };
+  const flushP = plCommit({ t:'importBackup', workouts:plan.addW, bodyLogs:plan.addB });
+  plCloseImport();
+  plRenderAll();
+  plToastWithAction('운동 '+plan.addW.length+'개 · 몸 기록 '+plan.addB.length+'일을 가져왔어요', '되돌리기', plImportUndo, 10000);
+  const ok = await flushP;
+  if(!ok){
+    plToastWithAction('가져왔지만 아직 서버에 저장되지 않았어요. 연결되면 자동으로 저장해요', '지금 저장', plFlushNow, 6000);
+  }
+}
+
+async function plImportUndo(){
+  const u = PL_LAST_IMPORT;
+  PL_LAST_IMPORT = null;
+  if(!u) return;
+  const flushP = plCommit({ t:'undoImport', workoutIds:u.workoutIds, bodyLogs:u.bodyLogs });
+  plRenderAll();
+  plToast('되돌렸어요');
+  const ok = await flushP;
+  if(!ok){
+    plToastWithAction('아직 서버에 반영되지 않았어요. 연결되면 자동으로 저장해요', '지금 저장', plFlushNow, 6000);
+  }
 }
 
 function plCsvEscape(v){
@@ -1469,6 +1758,22 @@ function plApplyOp(st, op){
       if(b.weight===c.weight) st.bodyLogs[i] = Object.assign({}, b, { weight: c.prev });
     });
     if(drop.size) st.bodyLogs = st.bodyLogs.filter(function(b){ return !(b && drop.has(b.date)); });
+  } else if(op.t==='importBackup'){
+    // 백업 가져오기: 더하기만 해요. 같은 id의 운동·같은 날짜의 몸 기록이 이미 있으면 그대로 두므로 몇 번 적용해도 결과가 같아요.
+    op.workouts.forEach(function(r){ if(r.type!=='휴식') plDropRestOn(st, r.date); });
+    const haveW = {};
+    st.workouts.forEach(function(w){ if(w) haveW[w.id] = true; });
+    op.workouts.forEach(function(r){ if(!haveW[r.id]){ st.workouts.push(plClone(r)); haveW[r.id] = true; } });
+    const haveB = new Set();
+    st.bodyLogs.forEach(function(b){ if(b && typeof b.date==='string') haveB.add(b.date); });
+    op.bodyLogs.forEach(function(b){ if(!haveB.has(b.date)){ st.bodyLogs.push(plClone(b)); haveB.add(b.date); } });
+  } else if(op.t==='undoImport'){
+    // 방금 가져온 기록만 되돌려요(가져오기 전부터 있던 기록은 목록에 없으니 건드리지 않아요).
+    const ids = new Set(op.workoutIds);
+    if(ids.size) st.workouts = st.workouts.filter(function(w){ return !(w && ids.has(w.id)); });
+    const byDate = new Map();
+    op.bodyLogs.forEach(function(x){ byDate.set(x.date, x.id); });
+    if(byDate.size) st.bodyLogs = st.bodyLogs.filter(function(b){ return !(b && byDate.has(b.date) && byDate.get(b.date)===b.id); });
   } else if(op.t==='settings'){
     st.settings = Object.assign({}, st.settings, op.value);
   }
@@ -1489,6 +1794,17 @@ function plValidOp(op){
     const okU = function(x){ return !!(x && typeof x.date==='string' && typeof x.weight==='number'); };
     return Array.isArray(op.added) && Array.isArray(op.changed) && op.added.every(okU) &&
       op.changed.every(function(c){ return okU(c) && (c.prev===null || typeof c.prev==='number'); });
+  }
+  if(op.t==='importBackup'){
+    const okB = function(b){ return !!(b && typeof b==='object' && typeof b.id==='string' && typeof b.date==='string'); };
+    const okW = function(r){ return okRec(r) && typeof r.id==='string'; };
+    return Array.isArray(op.workouts) && Array.isArray(op.bodyLogs) && op.workouts.length<=PL_IMPORT_MAX_RECS && op.bodyLogs.length<=PL_IMPORT_MAX_RECS &&
+      op.workouts.every(okW) && op.bodyLogs.every(okB);
+  }
+  if(op.t==='undoImport'){
+    return Array.isArray(op.workoutIds) && Array.isArray(op.bodyLogs) && op.workoutIds.length<=PL_IMPORT_MAX_RECS && op.bodyLogs.length<=PL_IMPORT_MAX_RECS &&
+      op.workoutIds.every(function(x){ return typeof x==='string'; }) &&
+      op.bodyLogs.every(function(b){ return !!(b && typeof b.date==='string' && typeof b.id==='string'); });
   }
   if(op.t==='settings') return !!(op.value && typeof op.value==='object');
   return false;
@@ -1553,7 +1869,7 @@ function plRunTransaction(ops){
     const st = plParseDoc(cur);
     ops.forEach(function(op){ plApplyOp(st, op); });
     const out = {
-      workoutsJson: JSON.stringify(st.workouts),
+      workoutsJson: JSON.stringify(st.workouts.map(plCompactRec)),   // 비어 있는 칸은 빼고 저장(읽을 때 plExpandRec이 되돌려요)
       bodyLogsJson: JSON.stringify(st.bodyLogs),
       settingsJson: JSON.stringify(st.settings)
     };
@@ -1562,7 +1878,7 @@ function plRunTransaction(ops){
       const e = new Error('too big'); e.code = 'too-big'; throw e;
     }
     const data = { workoutsJson: out.workoutsJson, updatedAt: Date.now() };
-    if(ops.some(function(o){ return o.t==='putBody' || o.t==='setBodyWeights' || o.t==='undoBodyWeights'; })) data.bodyLogsJson = out.bodyLogsJson;
+    if(ops.some(function(o){ return o.t==='putBody' || o.t==='setBodyWeights' || o.t==='undoBodyWeights' || o.t==='importBackup' || o.t==='undoImport'; })) data.bodyLogsJson = out.bodyLogsJson;
     if(ops.some(function(o){ return o.t==='settings'; })) data.settingsJson = out.settingsJson;
     tx.set(ref, data, { merge:true });
     return out;
@@ -1632,7 +1948,7 @@ function plScheduleRetry(){
 
 function plFlushErrText(){
   const c = PL_FLUSH_ERR;
-  if(c==='too-big') return '저장 용량이 거의 찼어요. 설정에서 JSON으로 백업한 뒤 오래된 기록을 정리해주세요.';
+  if(c==='too-big') return '저장 용량이 거의 찼어요. 설정에서 JSON으로 백업한 뒤 오래된 기록을 정리해주세요. (백업은 ‘JSON 가져오기’로 되돌릴 수 있어요)';
   if(c==='permission-denied' || c==='unauthenticated') return '저장 권한이 없어요. 로그아웃 후 다시 로그인해주세요.';
   if(c==='bad-data') return '서버에 저장된 기록 형식을 읽지 못해서 저장을 멈췄어요.';
   if(c==='timeout' || c==='unavailable' || c==='deadline-exceeded' || c==='failed-precondition' || c==='aborted') return '서버에 연결하지 못했어요. 인터넷 연결을 확인해주세요.';
@@ -1670,6 +1986,7 @@ function plResetState(){
   PL_EDIT_ID = null;
   PL_EDIT_EST = null;
   PL_LAST_DELETED_WORKOUT = null;
+  PL_LAST_IMPORT = null;
   clearTimeout(PL_RETRY_TIMER);
   PL_RETRY_TIMER = null;
 }
@@ -1679,6 +1996,7 @@ function plClearScreens(){
   plCloseDetail();
   plCloseSettings();
   plCloseBodyLog();
+  plCloseImport();
   plResetForm();
   plGoTab('today');
   const acct = document.getElementById('pl-account-info');
@@ -1691,10 +2009,10 @@ function plClearScreens(){
 function plRenderUsageLine(){
   const el = document.getElementById('pl-usage-line');
   if(el){
-    const used = JSON.stringify(PL_ALL).length;
+    const used = JSON.stringify(PL_ALL.map(plCompactRec)).length;   // 서버에 저장되는 모양(비어 있는 칸 제외) 기준
     const pct = used/PL_MAX_JSON*100;
     el.textContent = '저장 용량: 기록 '+PL_ALL.length+'개 · '+(pct<1 ? '1% 미만' : '약 '+Math.round(pct)+'%')+' 사용 중'+
-      (pct>=80 ? ' (곧 가득 차요. JSON으로 백업한 뒤 오래된 기록을 정리해주세요)' : '');
+      (pct>=80 ? ' (곧 가득 차요. JSON으로 백업한 뒤 오래된 기록을 정리해주세요. 백업은 ‘JSON 가져오기’로 되돌릴 수 있어요)' : '');
   }
   const btn = document.getElementById('pl-del-samples-btn');
   if(btn) btn.style.display = PL_ALL.some(function(w){ return w.sample; }) ? 'block' : 'none';

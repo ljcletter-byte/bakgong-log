@@ -1,0 +1,36 @@
+// 박동일지 Firestore 보안 규칙 — Firebase 콘솔(Firestore Database → 규칙)에 붙여 넣는 원본입니다.
+//
+// 확인하지 못한 것: 이 파일은 '현재 적용 중'이라고 인수인계 문서에 적힌 규칙을 그대로 옮긴 것입니다.
+//   콘솔에 실제로 게시된 규칙이 이것과 같은지는 확인하지 못했습니다(콘솔은 사용자만 볼 수 있습니다).
+//   이 파일을 고쳐도 서버에는 반영되지 않습니다. 콘솔에 사용자가 직접 다시 게시해야 합니다.
+//
+// 이 규칙이 하는 일
+//   - 로그인한 사용자는 자기 uid 이름의 문서(logs/<uid>) 하나만 읽고 쓸 수 있습니다. 다른 사람의 문서는 볼 수 없습니다.
+//   - 쓸 때 workoutsJson 은 글(string)이고 50만 글자 미만이어야 합니다. 앱은 안전하게 PL_MAX_JSON(48만)에서 멈춥니다.
+//     → tests/run_tests.py 가 "앱 한도 < 규칙 한도"를 매번 확인합니다.
+//   - 'allow write' 에는 삭제도 들어 있지만, 삭제할 때는 request.resource 가 없어서 아래 조건이 계산되지 않아 삭제는 거절됩니다.
+//     그래서 앱의 '모든 데이터 삭제'·'계정 삭제'는 문서를 지우려다 거절되면 빈 기록으로 덮어씁니다(plDeleteAllData).
+//
+// 아직 적용하지 않은 제안(콘솔에 게시하기 전에는 아무 일도 일어나지 않습니다)
+//   1) 문서 자체를 지울 수 있게: logs/{uid} 안에 한 줄 추가
+//        allow delete: if request.auth != null && request.auth.uid == uid;
+//   2) 기록이 50만 글자를 넘는 사람을 위한 '연도별 문서 나누기'를 하려면 아래 블록도 추가해야 합니다(앱 쪽 변경과 함께 진행).
+//        match /logs/{uid}/years/{year} {
+//          allow read: if request.auth != null && request.auth.uid == uid;
+//          allow write: if request.auth != null && request.auth.uid == uid
+//            && request.resource.data.workoutsJson is string
+//            && request.resource.data.workoutsJson.size() < 500000;
+//          allow delete: if request.auth != null && request.auth.uid == uid;
+//        }
+//
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /logs/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.workoutsJson is string
+        && request.resource.data.workoutsJson.size() < 500000;
+    }
+  }
+}
