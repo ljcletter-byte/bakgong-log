@@ -134,6 +134,12 @@ svg text{font-variant-numeric:tabular-nums;}
 .sec-label{font-size:var(--fs-1);font-weight:700;color:var(--text-faint);
   text-transform:uppercase;letter-spacing:0.08em;margin:22px 0 10px;}
 .sec-label:first-child{margin-top:0;}
+/* 훑어보는 화면(오늘·분석)의 구역 제목은 카드 안 작은 제목(.chart-lbl 등)보다 한눈에 크게 보이게 해요(애플 피트니스·스트라바처럼).
+   설정·기록하기처럼 입력 칸을 묶는 이름표는 iPhone 설정 앱처럼 작은 회색 글자를 그대로 둬요. */
+#scr-today .sec-label,#scr-stats .sec-label{font-size:var(--fs-3);font-weight:800;color:var(--text);letter-spacing:-0.01em;text-transform:none;margin:26px 0 10px;}
+#scr-today .sec-label:first-child,#scr-stats .sec-label:first-child{margin-top:0;}
+#scr-today .sec-row .sec-label{margin:0;}
+#scr-stats .more-stats .sec-label:first-of-type{margin-top:4px;}
 /* 눈에는 보이지 않고 화면 읽기(VoiceOver)에서만 읽히는 글자 */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 
@@ -212,7 +218,7 @@ svg text{font-variant-numeric:tabular-nums;}
 .body-mini-info{flex:1;}
 .body-mini-val{font-size:var(--fs-4);font-weight:800;font-variant-numeric:tabular-nums;}
 .body-mini-bmi{font-size:var(--fs-1);color:var(--text-dim);margin-top:2px;}
-.sec-row{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px;}
+.sec-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin:22px 0 10px;}   /* 제목+단추가 한 줄에 안 들어가는 큰 글자에서는 단추가 아래 줄로 내려가요(제목이 글자 단위로 쪼개지지 않게) */
 .sec-row .sec-label{margin:0;}
 .body-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px;box-shadow:var(--sh-sm);cursor:pointer;}
 .body-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
@@ -334,11 +340,16 @@ svg text{font-variant-numeric:tabular-nums;}
 /* ══════════════════════════
    분석 탭
 ══════════════════════════ */
-.period-seg{display:flex;background:var(--surface-2);border-radius:var(--r-md);padding:3px;margin-bottom:16px;}
-.period-seg button{flex:1;min-height:44px;padding:8px;border:none;background:none;border-radius:var(--r-sm);
+.period-seg,.range-seg{display:flex;background:var(--surface-2);border-radius:var(--r-md);padding:3px;margin-bottom:16px;}
+.period-seg button,.range-seg button{flex:1;min-height:44px;padding:8px;border:none;background:none;border-radius:var(--r-sm);
   font-size:var(--fs-2);font-weight:500;color:var(--text-dim);cursor:pointer;transition:all .15s;}
-.period-seg button.sel{background:var(--surface);color:var(--text);font-weight:700;box-shadow:var(--sh-sm);}
+.period-seg button.sel,.range-seg button.sel{background:var(--surface);color:var(--text);font-weight:700;box-shadow:var(--sh-sm);}
+.range-seg{margin-bottom:12px;}   /* 몸 변화 보는 기간(30일·90일·1년·전체) */
+.range-seg[hidden]{display:none;}
+.chart-empty{font-size:var(--fs-2);color:var(--text-dim);line-height:1.6;margin:6px 0 0;}
 .sum-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;}
+.sum-prev{margin:-4px 2px 14px;font-size:var(--fs-1);line-height:1.5;color:var(--text-dim);}   /* 최근 7일 보기: '그 전 7일' 숫자 한 줄 */
+.sum-prev[hidden]{display:none;}
 .sum-cell{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);
   padding:14px;box-shadow:var(--sh-sm);}
 .sum-cell-icon{font-size:var(--fs-4);margin-bottom:6px;}
@@ -366,6 +377,13 @@ svg text{font-variant-numeric:tabular-nums;}
 .ch-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0 2.5rem;font-size:var(--fs-1);color:var(--text-dim);font-variant-numeric:tabular-nums;}
 .ch-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;}
 .ch-legend i.dash{width:16px;height:0;border-radius:0;border-top:2px dashed currentColor;vertical-align:3px;}
+/* 그래프 짚어서 값 보기: 그래프 위 한 줄(.ch-read)에 값이 나오고, 그래프 위에는 세로 선·점(.ch-sel)이 따라와요.
+   .ch-hit 은 그래프 위를 덮는 투명한 영역이에요(세로로 밀면 화면이 스크롤되고, 가로로 밀면 값을 짚어요) */
+.ch-read{margin:0 0 0 2.5rem;min-height:1.5em;display:flex;align-items:flex-end;font-size:var(--fs-1);line-height:1.5;color:var(--text-faint);font-variant-numeric:tabular-nums;}
+.ch-read.on{color:var(--text);font-weight:700;}
+.ch-rd{flex:1;min-width:0;}   /* 값 줄이 남는 높이보다 짧으면 그래프 쪽(아래)에 붙어요 */
+.ch-hit{position:absolute;top:0;left:0;right:0;bottom:0;touch-action:pan-y;cursor:crosshair;-webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 /* 분석: 달 이동 줄(‹ 2025년 11월 ›) */
 .month-nav{display:flex;align-items:center;gap:8px;margin:-4px 0 14px;}
 .month-nav[hidden]{display:none;}
@@ -594,7 +612,7 @@ svg text{font-variant-numeric:tabular-nums;}
 .sbar-dates span{flex:1;min-width:0;text-align:center;font-size:var(--fs-1);color:var(--text-faint);white-space:nowrap;font-variant-numeric:tabular-nums;}
 
 /* 체중 가져오기 */
-.sec-btns{display:flex;gap:6px;}
+.sec-btns{display:flex;gap:6px;margin-left:auto;}
 .vis-hide{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;}
 .bi-lead{font-size:var(--fs-2);line-height:1.7;color:var(--text);margin-bottom:12px;}
 .bi-steps{margin:0 0 14px;padding-left:20px;font-size:var(--fs-2);line-height:1.7;color:var(--text);}
@@ -841,8 +859,15 @@ svg text{font-variant-numeric:tabular-nums;}
       <button type="button" class="mn-btn" id="pl-mn-next" aria-label="다음 달" onclick="plStatsMonthShift(1)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><polyline points="9 5 16 12 9 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="sum-grid" id="pl-summary-grid"></div>
+    <div class="sum-prev" id="pl-summary-prev" hidden></div>
     <div id="pl-monthly-challenge"></div>
     <div id="pl-stats-body-title"></div>
+    <div class="range-seg" id="pl-body-range" role="group" aria-label="몸 변화 보는 기간" hidden>
+      <button type="button" data-range="30" aria-pressed="false" onclick="plSetBodyRange('30')">30일</button>
+      <button type="button" data-range="90" aria-pressed="false" onclick="plSetBodyRange('90')">90일</button>
+      <button type="button" data-range="365" aria-pressed="false" onclick="plSetBodyRange('365')">1년</button>
+      <button type="button" data-range="all" aria-pressed="false" onclick="plSetBodyRange('all')">전체</button>
+    </div>
     <div id="pl-weight-trend-chart"></div>
     <div id="pl-waist-trend-chart"></div>
     <div id="pl-rhr-trend-chart"></div>
@@ -861,7 +886,7 @@ svg text{font-variant-numeric:tabular-nums;}
       <div class="sec-label" role="heading" aria-level="2">AI 코칭 <span style="font-size:var(--fs-1);color:var(--text-faint);">베타</span></div>
       <div id="pl-ai-coach"></div>
     </div>
-    <details class="more-stats" id="pl-more-stats">
+    <details class="more-stats" id="pl-more-stats" ontoggle="plChartFit()">
       <summary>그래프 더 보기 <span class="more-hint">심박수 · 칼로리 · 8주 변화</span></summary>
       <div id="pl-hr-trend-chart"></div>
       <div id="pl-kcal-trend-chart"></div>
@@ -2369,6 +2394,7 @@ function plGoTab(tab){
   var btn = document.querySelector('.tab-btn[data-tab="'+tab+'"]');
   if(btn){ btn.classList.add('active'); btn.setAttribute('aria-current','page'); }
   if(tab==='add' && !PL_EDIT_ID){ plResetForm(); plSelectType(plDefaultType()); }
+  if(tab==='stats') plChartFit();      // 숨겨져 있던 동안 그려진 그래프는 보이게 된 지금 값 줄 높이를 맞춰요
 }
 
 // 기록 탭을 열면 마지막에 쓴 유산소 종류(없으면 '주로 하는 운동', 그것도 없으면 훌라후프)를 미리 골라 둬요. 근력은 오늘 탭의 '근력 기록' 버튼으로 들어와요.
@@ -5345,6 +5371,19 @@ function plSumCell(icon, label, val, unit, sub){
 // 일부 기록에만 있는 값(최장 연속·칼로리·심박수)은 '몇 번 중 몇 번의 값인지' 알려 줘요
 function plCoverText(total, have){ return (have>0 && have<total) ? total+'회 중 '+have+'회 기록' : ''; }
 
+// 최근 7일 보기: 바로 앞의 같은 길이(7일)가 어땠는지 숫자만 알려 줘요. 같은 길이끼리라 공평하게 비교되고, 좋다·나쁘다는 말은 하지 않아요
+// (스트라바에서도 '지난주보다 모자란 걸 보여 줘서 기분이 나쁘다'는 의견이 있었어요). 월 보기는 아래 '이번 달 · 지난달 비교'가 맡아요.
+function plRenderSummaryPrev(month){
+  const el = document.getElementById('pl-summary-prev');
+  if(!el) return;
+  const s1 = plToISO(plDaysAgo(13)), e1 = plToISO(plDaysAgo(7));
+  const items = month ? [] : PL_WORKOUTS.filter(function(w){ return w.date>=s1 && w.date<=e1; });
+  if(!items.length){ el.hidden = true; el.innerHTML = ''; return; }
+  const mins = Math.round(items.reduce(function(a,w){ return a+w.duration; },0));
+  el.hidden = false;
+  el.innerHTML = '그 전 7일('+plDateKo(s1,{noWd:true})+'~'+plDateKo(e1,{noWd:true})+')은 <span class="nb">'+items.length+'회,</span> <span class="nb">'+mins+'분</span>이었어요.';
+}
+
 function plRenderStats(){
   const lf = document.getElementById('pl-stats-loadfail');
   if(plMarkLoadFailed('scr-stats')){ if(lf) lf.innerHTML = plLoadFailCardHTML(); return; }
@@ -5378,6 +5417,7 @@ function plRenderStats(){
     plSumCell('🌀', '최장 연속', bestStreak!=null ? String(bestStreak) : '-', '분', plCoverText(n, stList.length))+
     plSumCell('🔥', '총 칼로리', kcalList.length ? totalKcal.toFixed(0) : '-', 'kcal', plCoverText(n, kcalList.length))+
     plSumCell('❤️', '평균 심박수', avgHr!=null ? String(avgHr) : '-', 'bpm', plCoverText(n, hrList.length));
+  plRenderSummaryPrev(month);
 
   // 월 보기: 목표 카드(보고 있는 달 기준)
   const challengeEl = document.getElementById('pl-monthly-challenge');
@@ -5405,6 +5445,7 @@ function plRenderStats(){
   // 몸 변화(몸무게·허리둘레·안정시 심박수) → 운동 기록(요일·달력) → 이번 달·지난달 비교 → 근력 → 코치 → 그래프 더 보기
   const bodyShown = [plRenderWeightTrendChart(), plRenderWaistTrendChart(), plRenderRhrTrendChart()].some(Boolean);
   document.getElementById('pl-stats-body-title').innerHTML = bodyShown ? '<div class="sec-label" role="heading" aria-level="2">몸 변화</div>' : '';
+  plRenderBodyRangeBar(bodyShown);
   plRenderBodyExerciseChart();
 
   const chartArea = document.getElementById('pl-stats-chart-area');
@@ -5422,6 +5463,7 @@ function plRenderStats(){
   const moreShown = [plRenderHrTrendChart(), plRenderKcalChart(), plRenderOverloadChart()].some(Boolean);
   const more = document.getElementById('pl-more-stats');
   if(more) more.style.display = moreShown ? '' : 'none';
+  plChartFit();
 }
 
 // 하루를 한 칸으로: 안에는 그날 운동한 분(分), 색은 목표 달성 여부(홈 화면의 이번 주 줄과 같은 규칙).
@@ -5771,13 +5813,22 @@ function plNiceRange(min, max, minSpan){
 
 function plAxisNum(v){ return Number.isInteger(v) ? String(v) : String(Math.round(v*10)/10); }
 
-// o: { id, n(칸 수), lo, hi(세로 범위), slots(true면 칸의 가운데에 찍기), bars:{vals,color},
-//      lines:[{vals,color,area,dash,w,dotR,tag,noLine(점만),opacity(점의 진하기)}], xlabels, aria }
+// 짚어서 값 보기에 쓰는 그래프별 정보(그릴 때마다 새로 채워요): PL_CH_DATA[id] = { px:[칸마다 가로 위치], py:[[줄마다 세로 위치 또는 null]…], reads:[칸마다 글 조각들], group }
+const PL_CH_DATA = {};
+const PL_CH_HINT = '눌러서 값 보기';
+
+// o: { id, n(칸 수), lo, hi(세로 범위), slots(true면 칸의 가운데에 찍기), xs(칸마다 가로 위치 0~1: 날짜 간격대로 찍을 때),
+//      bars:{vals,color}, lines:[{vals,color,area,dash,w,dotR,tag,noLine(점만),opacity(점의 진하기),sel(false면 짚을 때 점을 안 찍음)}], xlabels, aria,
+//      reads(칸마다 값을 말하는 글 조각들의 배열 — 있으면 짚어서 값 보기가 켜져요), group(같은 값이면 같은 칸이 함께 선택돼요) }
 function plChartHTML(o){
   const C = PL_CH, n = o.n;
   const plotW = C.W-C.padL-C.padR, plotH = C.H-C.padT-C.padB;
   const span = (o.hi-o.lo) || 1;
-  const xAt = function(i){ return o.slots ? C.padL+plotW*(i+0.5)/n : (n>1 ? C.padL+plotW*i/(n-1) : C.padL+plotW/2); };
+  const xAt = function(i){
+    if(o.slots) return C.padL+plotW*(i+0.5)/n;
+    if(o.xs) return C.padL+plotW*o.xs[i];
+    return n>1 ? C.padL+plotW*i/(n-1) : C.padL+plotW/2;
+  };
   const yAt = function(v){ return C.padT+plotH*(1-(v-o.lo)/span); };
   const f1 = function(x){ return Math.round(x*10)/10; };
   let defs = '', marks = '', tags = '';
@@ -5819,6 +5870,19 @@ function plChartHTML(o){
       });
     }
   });
+  // 짚어서 값 보기: 칸마다 위치를 적어 두고(PL_CH_DATA), 그래프 위에는 숨겨 둔 세로 선과 점을 얹어요(짚으면 plChartShow 가 옮겨요)
+  let pick = '';
+  if(o.reads){
+    const sl = (o.lines||[]).filter(function(s){ return s.sel!==false; });
+    const px = [], py = [];
+    for(let i=0;i<n;i++){
+      px.push(f1(xAt(i)));
+      py.push(sl.map(function(s){ const v = s.vals[i]; return (v!=null && !isNaN(v)) ? f1(yAt(v)) : null; }));
+    }
+    PL_CH_DATA[o.id] = { px:px, py:py, reads:o.reads, group:o.group||'' };
+    pick = '<g class="ch-sel" visibility="hidden"><line x1="0" y1="'+C.padT+'" x2="0" y2="'+(C.padT+plotH)+'" stroke="var(--text-dim)" stroke-width="1" stroke-dasharray="2,3"/>'+
+      sl.map(function(s){ return '<circle cx="0" cy="0" r="5" fill="'+s.color+'" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>'; }).join('')+'</g>';
+  }
   const yl = '<div class="ch-y" aria-hidden="true">'+
     '<span style="top:'+(C.padT/C.H*100).toFixed(2)+'%">'+plAxisNum(o.hi)+'</span>'+
     '<span style="top:'+((C.padT+plotH)/C.H*100).toFixed(2)+'%">'+plAxisNum(o.lo)+'</span></div>';
@@ -5828,8 +5892,177 @@ function plChartHTML(o){
       return '<span'+(((n-1-i)%2) ? ' style="visibility:hidden"' : '')+'>'+t+'</span>';   // 글자가 겹치지 않게 한 칸씩 건너뛰어 표시
     }).join('')+'</div>';
   }
-  return '<div class="ch" role="img" aria-label="'+plEsc(o.aria||'')+'">'+yl+
-    '<div class="ch-plot"><svg viewBox="0 0 '+C.W+' '+C.H+'" aria-hidden="true" focusable="false">'+(defs ? '<defs>'+defs+'</defs>' : '')+marks+'</svg>'+tags+'</div></div>'+xs;
+  return (o.reads ? '<div class="ch-read" aria-hidden="true" data-ch="'+o.id+'"><div class="ch-rd">'+PL_CH_HINT+'</div></div>' : '')+
+    '<div class="ch" role="img" aria-label="'+plEsc(o.aria||'')+'">'+yl+
+    '<div class="ch-plot"'+(o.reads ? ' data-ch="'+o.id+'"'+(o.group ? ' data-group="'+o.group+'"' : '') : '')+'>'+
+    '<svg viewBox="0 0 '+C.W+' '+C.H+'" aria-hidden="true" focusable="false">'+(defs ? '<defs>'+defs+'</defs>' : '')+marks+pick+'</svg>'+tags+
+    (o.reads ? '<div class="ch-hit"></div>' : '')+'</div></div>'+xs;
+}
+
+// ── 그래프 짚어서 값 보기 ─────────────────────────────────────────────────
+// 그래프를 짚으면(손가락·마우스) 가장 가까운 날의 값이 그래프 위 한 줄에 나오고, 세로 선과 점이 따라와요. 좌우로 밀면 따라 움직여요.
+// 세로로 밀면 화면이 그냥 스크롤돼요(touch-action: pan-y). 같은 group 의 그래프(운동과 몸의 변화 등)는 같은 칸이 함께 선택돼요.
+// 손가락을 떼도 값은 남아 있고, 다른 곳을 누르면 지워져요. 마우스는 올려 두는 동안만 보여요.
+// 이 줄과 짚는 영역은 화면 읽기에서 빠져요(aria-hidden): 값 설명은 그래프의 aria-label 이 그대로 맡고, 날짜별 값은 지난 기록·몸 기록 목록에도 있어요.
+let PL_CH_PICKED = [];     // 지금 값이 보이는 그래프들의 id
+function plChartIdx(d, vx){
+  let best = 0, gap = Infinity;
+  for(let i=0;i<d.px.length;i++){ const g = Math.abs(d.px[i]-vx); if(g<gap){ gap = g; best = i; } }
+  return best;
+}
+function plChartShow(id, idx){
+  const d = PL_CH_DATA[id];
+  const plot = document.querySelector('.ch-plot[data-ch="'+id+'"]');
+  if(!d || !plot || idx<0 || idx>=d.px.length) return;
+  const read = document.querySelector('.ch-read[data-ch="'+id+'"]');
+  if(read && read.classList.contains('on') && read.getAttribute('data-idx')===String(idx)) return;   // 같은 칸이면 다시 그릴 필요 없어요
+  const sel = plot.querySelector('.ch-sel');
+  if(sel){
+    sel.setAttribute('visibility','visible');
+    const ln = sel.querySelector('line');
+    ln.setAttribute('x1', d.px[idx]); ln.setAttribute('x2', d.px[idx]);
+    sel.querySelectorAll('circle').forEach(function(c, k){
+      const y = d.py[idx] ? d.py[idx][k] : null;
+      if(y==null){ c.setAttribute('visibility','hidden'); return; }
+      c.setAttribute('cx', d.px[idx]); c.setAttribute('cy', y); c.setAttribute('visibility','visible');
+    });
+  }
+  const chunks = d.reads[idx];
+  if(read && chunks){
+    if(!read.style.minHeight) plChartFitRead(read);       // 아직 높이를 못 맞춰 뒀으면(접혀 있던 칸) 지금 맞춰요
+    plChartFillRead(read.querySelector('.ch-rd'), chunks);
+    read.classList.add('on');
+    read.setAttribute('data-idx', String(idx));
+  }
+}
+function plChartFillRead(el, chunks){
+  el.textContent = '';
+  chunks.forEach(function(t, k){
+    const sp = document.createElement('span');
+    sp.className = 'nb';
+    sp.textContent = t+(k<chunks.length-1 ? ' ·' : '');     // 점(·)은 앞 덩어리 끝에 붙여서 줄 맨 앞에 남지 않게 해요
+    el.appendChild(sp);
+    if(k<chunks.length-1) el.appendChild(document.createTextNode(' '));
+  });
+}
+// 값 줄의 높이를 '가장 긴 값이 차지하는 줄 수'에 맞춰 둬요. 값이 바뀔 때마다 줄 수가 달라지면 그래프가 위아래로 출렁여서,
+// 손가락으로 훑는 동안 짚기 어려워져요. 줄 수는 화면 폭·글자 크기에 따라 달라서 그릴 때마다, 화면 크기가 바뀔 때마다 다시 재요
+// (접혀 있는 칸은 폭이 0이라 못 재서, 펼쳐질 때·처음 짚을 때 재요). 보통 폭·글자에서는 한 줄이라 높이가 달라지지 않아요.
+function plChartFitRead(read){
+  const d = PL_CH_DATA[read.getAttribute('data-ch')];
+  const w = read.getBoundingClientRect().width;
+  if(!d || !(w>0)) return;
+  const wide = d.reads.map(function(c, i){
+    let len = 0;
+    if(c) c.join(' ').split('').forEach(function(ch){ len += ch.charCodeAt(0)>255 ? 1.8 : 1; });     // 한글은 숫자보다 넓어요
+    return { i:i, len:len };
+  }).sort(function(a, b){ return b.len-a.len; }).slice(0, 3);       // 가장 긴 3개를 재요(줄바꿈 자리는 글자 수만으로 딱 정해지지 않아서)
+  let h = 0;
+  wide.forEach(function(x){
+    if(!d.reads[x.i]) return;
+    const probe = document.createElement('div');
+    probe.className = 'ch-read on';
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;margin:0;min-height:0;width:'+w+'px;';
+    probe.innerHTML = '<div class="ch-rd"></div>';
+    plChartFillRead(probe.firstChild, d.reads[x.i]);
+    document.body.appendChild(probe);
+    h = Math.max(h, probe.getBoundingClientRect().height);
+    document.body.removeChild(probe);
+  });
+  if(h>0) read.style.minHeight = Math.ceil(h)+'px';
+}
+// 아래 날짜(.ch-xs)는 글자가 서로 겹치면 안 되니까, 칸 폭과 글자 폭을 재서 몇 칸마다 하나씩 보여 줄지 정해요(가장 오른쪽 날짜는 늘 보여요).
+// 보통은 두 칸에 하나(예전과 같음)고, 글자가 커지거나 화면이 좁으면 세 칸·네 칸에 하나로 늘어요.
+function plChartFitXs(box){
+  const spans = Array.prototype.slice.call(box.children).filter(function(e){ return !e.classList.contains('ch-xs-probe'); });
+  const n = spans.length;
+  if(n<2) return;
+  const col = spans[0].getBoundingClientRect().width;
+  if(!(col>0)) return;                     // 접혀 있으면 폭이 0이라 못 재요(펼쳐질 때 다시 재요)
+  let need = 0;
+  spans.forEach(function(sp){
+    const probe = document.createElement('span');
+    probe.className = 'ch-xs-probe';
+    probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;flex:none;';
+    probe.textContent = sp.textContent;
+    box.appendChild(probe);
+    need = Math.max(need, probe.getBoundingClientRect().width);
+    box.removeChild(probe);
+  });
+  const stride = Math.max(2, Math.ceil((need+6)/col));
+  spans.forEach(function(sp, i){ sp.style.visibility = ((n-1-i)%stride) ? 'hidden' : ''; });
+}
+function plChartFit(){
+  document.querySelectorAll('.ch-read[data-ch]').forEach(plChartFitRead);
+  document.querySelectorAll('.ch-xs').forEach(plChartFitXs);
+}
+function plChartUnpick(id){
+  const plot = document.querySelector('.ch-plot[data-ch="'+id+'"]');
+  if(plot){ const sel = plot.querySelector('.ch-sel'); if(sel) sel.setAttribute('visibility','hidden'); }
+  const read = document.querySelector('.ch-read[data-ch="'+id+'"]');
+  if(read){ read.querySelector('.ch-rd').textContent = PL_CH_HINT; read.classList.remove('on'); read.removeAttribute('data-idx'); }
+}
+function plChartPick(id, idx){
+  const d = PL_CH_DATA[id];
+  if(!d) return;
+  const ids = [id];
+  if(d.group){
+    document.querySelectorAll('.ch-plot[data-group="'+d.group+'"]').forEach(function(p){
+      const o = p.getAttribute('data-ch');
+      if(o && ids.indexOf(o)<0) ids.push(o);
+    });
+  }
+  PL_CH_PICKED.filter(function(x){ return ids.indexOf(x)<0; }).forEach(plChartUnpick);   // 다른 그래프에 남은 값은 지워요
+  ids.forEach(function(x){
+    const dd = PL_CH_DATA[x];
+    if(!dd) return;
+    plChartShow(x, (x===id || dd.px.length===d.px.length) ? idx : plChartIdx(dd, d.px[idx]));
+  });
+  PL_CH_PICKED = ids;
+}
+function plChartClearAll(){
+  if(!PL_CH_PICKED.length) return;
+  PL_CH_PICKED.forEach(plChartUnpick);
+  PL_CH_PICKED = [];
+}
+function plWatchCharts(){
+  const hitOf = function(e){ return e.target && e.target.closest ? e.target.closest('.ch-hit') : null; };
+  const pickAt = function(hit, e){
+    const plot = hit.parentNode;
+    const id = plot.getAttribute('data-ch'), d = PL_CH_DATA[id];
+    const r = plot.getBoundingClientRect();
+    if(!d || !d.px.length || !(r.width>0)) return;
+    plChartPick(id, plChartIdx(d, (e.clientX-r.left)/r.width*PL_CH.W));
+  };
+  let start = null;       // 손가락이 처음 닿은 자리: 세로 스크롤인지, 가로로 짚는 것인지 가르는 데 써요
+  document.addEventListener('pointerdown', function(e){
+    const hit = hitOf(e);
+    if(!hit){ plChartClearAll(); return; }
+    if(e.pointerType==='mouse'){
+      if(e.button!==0) return;
+      try{ hit.setPointerCapture(e.pointerId); }catch(err){}
+      pickAt(hit, e);
+      return;
+    }
+    start = { x:e.clientX, y:e.clientY, id:e.pointerId, picked:false };
+  });
+  document.addEventListener('pointermove', function(e){
+    const hit = hitOf(e);
+    if(e.pointerType==='mouse'){ if(hit) pickAt(hit, e); else plChartClearAll(); return; }
+    if(!hit || !start || start.id!==e.pointerId) return;
+    const dx = Math.abs(e.clientX-start.x), dy = Math.abs(e.clientY-start.y);
+    if(dx>=2 && dx>=dy){ start.picked = true; pickAt(hit, e); }     // 가로로 미는 중일 때만(세로 스크롤이면 아무것도 안 해요)
+  });
+  document.addEventListener('pointerup', function(e){
+    const hit = hitOf(e);
+    if(e.pointerType!=='mouse' && hit && start && start.id===e.pointerId && !start.picked) pickAt(hit, e);   // 가볍게 톡 누른 경우
+    start = null;
+  });
+  document.addEventListener('pointercancel', function(e){
+    if(e.pointerType!=='mouse'){ start = null; plChartClearAll(); }     // 세로로 밀어서 화면이 스크롤되는 중이면 값을 지워요
+  });
+  document.documentElement.addEventListener('pointerleave', function(e){ if(e.pointerType==='mouse') plChartClearAll(); });   // 마우스가 창 밖으로 나가면 지워요
 }
 
 // 그래프 아래 범례: items = [{ color, text, dash, faint(옅은 점) }]
@@ -5839,14 +6072,61 @@ function plChartLegend(items){
   }).join('')+'</div>';
 }
 
-// 몸무게 그래프에 보여줄 기록: 최근 90일 안의 기록 (너무 적으면 최근 10개).
-// 체중계 기록을 가져오면 하루에 하나씩 쌓이므로, 10개만 보여 주면 열흘치밖에 안 보여서 넓혀요.
-function plWeightChartWindow(all){
-  const t = plFromISO(plToday());
-  t.setDate(t.getDate()-90);
-  const cut = plToISO(t);
-  const win = all.filter(function(b){ return b.date>=cut; });
-  return win.length>=10 ? win : all.slice(-10);
+// ── 몸 변화 그래프의 보는 기간 ────────────────────────────────────────────────
+// 30일·90일·1년·전체 중에서 고르고(이 기기에만 저장), 몸무게·허리둘레·안정시 심박수 그래프가 함께 바뀌어요.
+// 오른쪽 끝은 언제나 오늘이고, 왼쪽 끝은 고른 기간의 시작이에요(첫 기록이 그보다 늦으면 첫 기록부터 — 앞쪽이 텅 비어 보이지 않게).
+const PL_BODY_RANGE_NAME = { '30':'최근 30일', '90':'최근 90일', '365':'최근 1년', 'all':'전체 기간' };
+let PL_BODY_RANGE = null;
+function plBodyRange(){
+  if(PL_BODY_RANGE===null){
+    PL_BODY_RANGE = '90';
+    try{ const v = localStorage.getItem('pl-body-range'); if(v && Object.prototype.hasOwnProperty.call(PL_BODY_RANGE_NAME, v)) PL_BODY_RANGE = v; }catch(e){}
+  }
+  return PL_BODY_RANGE;
+}
+function plDaysBetween(a, b){ return Math.round((plFromISO(b)-plFromISO(a))/86400000); }
+// all: 날짜순 기록. 돌려주는 값: { start, end(ISO 날짜), span(시작~끝 일수, 1 이상), recs(그 안의 기록) }
+function plBodyWindow(all, range){
+  const today = plToday();
+  let start = all.length ? all[0].date : today;
+  if(range!=='all'){
+    const t = plFromISO(today); t.setDate(t.getDate()-(parseInt(range,10)-1));
+    const w0 = plToISO(t);
+    if(w0>start) start = w0;
+  }
+  const recs = all.filter(function(b){ return b.date>=start; });
+  const lastDate = recs.length ? recs[recs.length-1].date : today;
+  const end = lastDate>today ? lastDate : today;
+  return { start:start, end:end, span:Math.max(1, plDaysBetween(start, end)), recs:recs };
+}
+// 단추 줄은 가장 오래된 기록이 30일보다 앞일 때만 보여요(모든 기록이 최근 30일 안이면 어느 기간을 골라도 같아서 필요 없어요)
+function plRenderBodyRangeBar(show){
+  const bar = document.getElementById('pl-body-range');
+  if(!bar) return;
+  let ok = false;
+  if(show){
+    let oldest = null;
+    ['weight','waist','restingHr'].forEach(function(k){
+      const sr = plBodySeries(k);
+      if(sr.length>=2 && (oldest===null || sr[0].date<oldest)) oldest = sr[0].date;
+    });
+    if(oldest){ const t = plFromISO(plToday()); t.setDate(t.getDate()-29); ok = oldest<plToISO(t); }
+  }
+  bar.hidden = !ok;
+  const cur = plBodyRange();
+  bar.querySelectorAll('button').forEach(function(btn){      // 버튼을 다시 그리지 않고 상태만 바꿔서, 누르던 버튼의 포커스가 유지돼요
+    const on = btn.getAttribute('data-range')===cur;
+    btn.classList.toggle('sel', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function plSetBodyRange(r){
+  if(!Object.prototype.hasOwnProperty.call(PL_BODY_RANGE_NAME, r)) return;
+  PL_BODY_RANGE = r;
+  if(!PL_DEMO){ try{ localStorage.setItem('pl-body-range', r); }catch(e){} }   // 둘러보는 중에는 이 기기에도 아무것도 쓰지 않아요(고른 기간은 이 화면에서만 유지)
+  plRenderBodyRangeBar(true);
+  plRenderWeightTrendChart(); plRenderWaistTrendChart(); plRenderRhrTrendChart();
+  plChartFit();
 }
 
 // 날짜 기준 이동 평균: 각 기록마다 그날을 포함한 최근 days일 안에 있는 기록들의 평균
@@ -5919,85 +6199,79 @@ function plRenderBodyExerciseChart(){
   const wtDots = wNums.length<4;
   wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">운동과 몸의 변화</div>'+
     '<div class="chart-card"><div class="chart-lbl">주간 운동 시간 (분)</div>'+
-    plChartHTML({ id:'lnm', n:n, slots:true, lo:0, hi:mr.hi, bars:{ vals:mins, color:'var(--blue)' },
+    plChartHTML({ id:'lnm', n:n, slots:true, lo:0, hi:mr.hi, bars:{ vals:mins, color:'var(--blue)' }, group:'link',
+      reads:data.map(function(d){ return [d.say, d.min>0 ? '운동 '+Math.round(d.min)+'분' : '운동 기록 없음']; }),
       aria:'최근 '+n+'주 주간 운동 시간. '+data.map(function(d){ return d.say+' '+Math.round(d.min)+'분'; }).join(', ')+'.' })+
     '<div class="chart-lbl" style="margin-top:18px;">주간 평균 몸무게 (kg)</div>'+
-    plChartHTML({ id:'lnw', n:n, slots:true, lo:wr.lo, hi:wr.hi, xlabels:xlabels,
+    plChartHTML({ id:'lnw', n:n, slots:true, lo:wr.lo, hi:wr.hi, xlabels:xlabels, group:'link',
+      reads:data.map(function(d){ return [d.say, d.wt!=null ? '평균 몸무게 '+d.wt.toFixed(1)+'kg' : '몸무게 기록 없음']; }),
       aria:'최근 '+n+'주 주간 평균 몸무게. '+data.filter(function(d){ return d.wt!=null; }).map(function(d){ return d.say+' '+d.wt.toFixed(1)+'킬로그램'; }).join(', ')+'. 기록이 없는 주는 건너뛰었어요. 세로 범위 '+plAxisNum(wr.lo)+'에서 '+plAxisNum(wr.hi)+'.',
       lines:[{ vals:wts, color:'var(--blue)', w:2.5, dotR:wtDots ? 4 : 3, tag:function(v){ return v.toFixed(1); } }] })+
     '<div class="ch-foot"><div class="chart-note">위·아래 그래프는 같은 '+n+'주예요. 아래 날짜는 그 주가 시작한 날이에요. 몸무게는 식사·수면·물 등으로도 오르내려서, 운동 때문에 달라졌다고 단정할 수는 없어요.</div></div></div>';
   return true;
 }
 
-// 몸무게: 거의 매일 잰 기록(14개 이상)은 '그날 값 = 옅은 점'과 '7일 평균 = 굵은 선'으로 그려요(들쭉날쭉한 하루 값 대신 흐름이 보이게).
-// 이때 숫자는 그래프 안이 아니라 아래 범례에 적어서 끝 숫자가 서로 겹치지 않아요.
-function plRenderWeightTrendChart(){
-  const wrap = document.getElementById('pl-weight-trend-chart');
+// 몸 변화 그래프 한 장(몸무게·허리둘레·안정시 심박수가 같은 틀).
+// 기록한 날짜 간격대로 그려서 사이가 비면 그만큼 비어 보여요. 거의 매일 잰 기록(14개 이상, 평균 4일에 한 번 이상)은
+// '그날 값 = 옅은 점'과 '7일 평균 = 굵은 선'으로 그려요(들쭉날쭉한 하루 값 대신 흐름이 보이게). 이때 숫자는 그래프 안이 아니라
+// 아래 범례에 적어서 끝 숫자가 서로 겹치지 않아요. 고른 기간 안에 기록이 2개 미만이면 그래프 대신 '더 긴 기간을 골라 보세요' 안내를 보여요.
+// cfg: { box(칸 id), id(그래프 id), key, title, unit, say(읽을 때 단위), digits, color, minSpan, smooth(7일 평균 허용), note, extra(변화 글 아래 덧붙일 줄을 돌려주는 함수) }
+function plBodyTrendHTML(cfg){
+  const wrap = document.getElementById(cfg.box);
   if(!wrap) return false;
-  const all = plBodySeries('weight');
-  const sorted = plWeightChartWindow(all);
-  if(sorted.length<2){ wrap.innerHTML = ''; return false; }
-  const vals = sorted.map(function(b){ return b.weight; });
-  const dense = sorted.length>=14;
-  const avg7 = dense ? plRollingAvgByDate(sorted, 'weight', 7) : null;
+  const all = plBodySeries(cfg.key);
+  if(all.length<2){ wrap.innerHTML = ''; return false; }
+  const range = plBodyRange(), rname = PL_BODY_RANGE_NAME[range];
+  const win = plBodyWindow(all, range);
+  const sorted = win.recs, n = sorted.length;
+  const change = '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, cfg.key, cfg.unit, cfg.digits)+(cfg.extra ? cfg.extra(all) : '')+'</div>';
+  if(n<2){
+    wrap.innerHTML = '<div class="chart-card"><div class="chart-lbl">'+cfg.title+'</div>'+
+      '<div class="chart-empty">'+rname+' 안에는 기록이 '+(n ? '1개뿐이에요' : '없어요')+'. 위에서 더 긴 기간을 골라 보세요.</div>'+change+'</div>';
+    return true;
+  }
+  const fmt = function(v){ return v.toFixed(cfg.digits); };
+  const vals = sorted.map(function(b){ return b[cfg.key]; });
   const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
-  const rg = plNiceRange(lo0, hi0, 3);
-  const first = sorted[0], last = sorted[sorted.length-1];
+  const rg = plNiceRange(lo0, hi0, cfg.minSpan);
+  const first = sorted[0], last = sorted[n-1];
+  const dense = !!cfg.smooth && n>=14 && n/(plDaysBetween(first.date, last.date)+1)>=0.25;
+  // 7일 평균은 기간 앞쪽 기록도 포함해서 계산해요(기간이 시작하는 날의 평균이 모자란 값으로 나오지 않게)
+  const avg7 = dense ? plRollingAvgByDate(all, cfg.key, 7).slice(all.length-n) : null;
+  const xs = sorted.map(function(b){ return plDaysBetween(win.start, b.date)/win.span; });
+  const rawR = n>180 ? 1.2 : (n>60 ? 1.6 : 2);
   const lines = dense
-    ? [{ vals:vals, color:'var(--blue)', noLine:true, dotR:2, opacity:0.45 },
-       { vals:avg7, color:'var(--blue)', area:true, w:2.75, dotR:0 }]
-    : [{ vals:vals, color:'var(--blue)', area:true, tag:function(v){ return v.toFixed(1); } }];
+    ? [{ vals:vals, color:cfg.color, noLine:true, dotR:rawR, opacity:0.45 },
+       { vals:avg7, color:cfg.color, area:true, w:2.75, dotR:0 }]
+    : [{ vals:vals, color:cfg.color, area:true, tag:fmt }];
   const legend = dense ? plChartLegend([
-    { color:'var(--blue)', text:'7일 평균 '+avg7[avg7.length-1].toFixed(1)+'kg' },
-    { color:'var(--blue)', faint:true, text:'그날 잰 값 '+last.weight.toFixed(1)+'kg' }]) : '';
-  wrap.innerHTML = '<div class="chart-card"><div class="chart-lbl">몸무게 추이</div>'+
-    plChartHTML({ id:'wt', n:sorted.length, lo:rg.lo, hi:rg.hi,
-      aria:'몸무게 추이. '+plDateKo(first.date,{noWd:true})+' '+first.weight.toFixed(1)+'킬로그램에서 '+plDateKo(last.date,{noWd:true})+' '+last.weight.toFixed(1)+'킬로그램. 가장 낮은 값 '+lo0.toFixed(1)+', 가장 높은 값 '+hi0.toFixed(1)+(dense ? '. 최근 7일 평균 '+avg7[avg7.length-1].toFixed(1)+'킬로그램' : '')+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
-      lines:lines })+
-    legend+
-    plChartFoot(first.date, last.date, '단위: kg')+
-    '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, 'weight', 'kg', 1)+'</div></div>';
+    { color:cfg.color, text:'7일 평균 '+fmt(avg7[n-1])+cfg.unit },
+    { color:cfg.color, faint:true, text:'그날 잰 값 '+fmt(last[cfg.key])+cfg.unit }]) : '';
+  const reads = sorted.map(function(b, i){
+    const c = [plDateKo(b.date), fmt(b[cfg.key])+cfg.unit];
+    if(dense) c.push('7일 평균 '+fmt(avg7[i])+cfg.unit);
+    return c;
+  });
+  const aria = cfg.title+', '+rname+'. '+plDateKo(first.date,{noWd:true})+' '+fmt(first[cfg.key])+cfg.say+'에서 '+plDateKo(last.date,{noWd:true})+' '+fmt(last[cfg.key])+cfg.say+
+    '. 가장 낮은 값 '+fmt(lo0)+', 가장 높은 값 '+fmt(hi0)+(dense ? '. 최근 7일 평균 '+fmt(avg7[n-1])+cfg.say : '')+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.';
+  wrap.innerHTML = '<div class="chart-card"><div class="chart-lbl">'+cfg.title+'</div>'+
+    plChartHTML({ id:cfg.id, n:n, xs:xs, lo:rg.lo, hi:rg.hi, aria:aria, lines:lines, reads:reads })+
+    legend+plChartFoot(win.start, win.end, cfg.note)+change+'</div>';
   return true;
 }
-
+function plRenderWeightTrendChart(){
+  return plBodyTrendHTML({ box:'pl-weight-trend-chart', id:'wt', key:'weight', title:'몸무게 추이', unit:'kg', say:'킬로그램', digits:1,
+    color:'var(--blue)', minSpan:3, smooth:true, note:'단위: kg' });
+}
 // 안정시 심박수는 몸무게와 단위가 달라서 따로 그려요. 기록이 2개 미만이면 이 칸 전체를 숨겨요.
 function plRenderRhrTrendChart(){
-  const wrap = document.getElementById('pl-rhr-trend-chart');
-  if(!wrap) return false;
-  const all = plBodySeries('restingHr');
-  const sorted = plWeightChartWindow(all);
-  if(sorted.length<2){ wrap.innerHTML = ''; return false; }
-  const vals = sorted.map(function(b){ return b.restingHr; });
-  const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
-  const rg = plNiceRange(lo0, hi0, 10);
-  const first = sorted[0], last = sorted[sorted.length-1];
-  wrap.innerHTML = '<div class="chart-card"><div class="chart-lbl">안정시 심박수 추이</div>'+
-    plChartHTML({ id:'rhr', n:sorted.length, lo:rg.lo, hi:rg.hi,
-      aria:'안정시 심박수 추이. '+plDateKo(first.date,{noWd:true})+' '+Math.round(first.restingHr)+'에서 '+plDateKo(last.date,{noWd:true})+' '+Math.round(last.restingHr)+'. 가장 낮은 값 '+Math.round(lo0)+', 가장 높은 값 '+Math.round(hi0)+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
-      lines:[{ vals:vals, color:'var(--green)', area:true, tag:function(v){ return String(Math.round(v)); } }] })+
-    plChartFoot(first.date, last.date, '단위: bpm · 꾸준히 낮아지면 심폐체력이 좋아지고 있을 수 있어요')+
-    '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, 'restingHr', 'bpm', 0)+'</div></div>';
-  return true;
+  return plBodyTrendHTML({ box:'pl-rhr-trend-chart', id:'rhr', key:'restingHr', title:'안정시 심박수 추이', unit:'bpm', say:'', digits:0,
+    color:'var(--green)', minSpan:10, smooth:true, note:'단위: bpm · 꾸준히 낮아지면 심폐체력이 좋아지고 있을 수 있어요' });
 }
-
 function plRenderWaistTrendChart(){
-  const wrap = document.getElementById('pl-waist-trend-chart');
-  if(!wrap) return false;
-  const all = plBodySeries('waist');
-  const sorted = all.slice(-10);
-  if(sorted.length<2){ wrap.innerHTML = ''; return false; }
-  const vals = sorted.map(function(b){ return b.waist; });
-  const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals);
-  const rg = plNiceRange(lo0, hi0, 4);
-  const first = sorted[0], last = sorted[sorted.length-1];
-  const whtr = plCalcWhtr(all[all.length-1].waist);
-  wrap.innerHTML = '<div class="chart-card"><div class="chart-lbl">허리둘레 추이</div>'+
-    plChartHTML({ id:'wa', n:sorted.length, lo:rg.lo, hi:rg.hi,
-      aria:'허리둘레 추이. '+plDateKo(first.date,{noWd:true})+' '+first.waist.toFixed(1)+'센티미터에서 '+plDateKo(last.date,{noWd:true})+' '+last.waist.toFixed(1)+'센티미터. 가장 낮은 값 '+lo0.toFixed(1)+', 가장 높은 값 '+hi0.toFixed(1)+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
-      lines:[{ vals:vals, color:'var(--purple)', area:true, tag:function(v){ return v.toFixed(1); } }] })+
-    plChartFoot(first.date, last.date, '단위: cm')+
-    '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, 'waist', 'cm', 1)+(whtr!=null ? '<br>'+plWhtrNote(whtr)+' (영국 NICE 기준, 참고용)' : '')+'</div></div>';
-  return true;
+  return plBodyTrendHTML({ box:'pl-waist-trend-chart', id:'wa', key:'waist', title:'허리둘레 추이', unit:'cm', say:'센티미터', digits:1,
+    color:'var(--purple)', minSpan:4, smooth:false, note:'단위: cm',
+    extra:function(all){ const whtr = plCalcWhtr(all[all.length-1].waist); return whtr!=null ? '<br>'+plWhtrNote(whtr)+' (영국 NICE 기준, 참고용)' : ''; } });
 }
 
 // 최근 7번의 심박수: 평균(굵은 초록 선, 점 크기=체감 강도)과 최고(점선). 둘 다 bpm이라 한 그래프의 같은 세로축을 써요.
@@ -6022,6 +6296,12 @@ function plRenderHrTrendChart(){
   if(hasMax){ const lm = withHr.slice().reverse().find(function(w){ return w.maxHr!=null; }); legend.push({ color:'var(--text-dim)', dash:true, text:'최고 심박수 '+Math.round(lm.maxHr)+'bpm' }); }
   wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">심박수 추이 (최근 7회)</div><div class="chart-card">'+
     plChartHTML({ id:'hr', n:withHr.length, lo:rg.lo, hi:rg.hi,
+      reads:withHr.map(function(w){
+        const c = [plDateKo(w.date)+' '+w.type, '평균 '+Math.round(w.avgHr)+'bpm'];
+        if(w.maxHr!=null) c.push('최고 '+Math.round(w.maxHr)+'bpm');
+        if(w.rpe) c.push('체감 강도 '+w.rpe);
+        return c;
+      }),
       aria:'최근 '+withHr.length+'번의 평균 심박수'+(hasMax ? '와 최고 심박수' : '')+' 추이. 평균은 '+Math.round(first.avgHr)+'에서 '+Math.round(last.avgHr)+'bpm, 가장 낮은 평균 '+Math.round(Math.min.apply(null, avgVals))+', 가장 높은 평균 '+Math.round(Math.max.apply(null, avgVals))+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
       lines:lines })+
     plChartLegend(legend)+
@@ -6047,6 +6327,7 @@ function plRenderKcalChart(){
   const first = data[0], last = data[data.length-1];
   wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">활동 칼로리 추이 (최근 7회)</div><div class="chart-card">'+
     plChartHTML({ id:'kc', n:data.length, lo:rg.lo, hi:rg.hi,
+      reads:data.map(function(w){ return [plDateKo(w.date)+' '+w.type, '활동 '+Math.round(w.kcalActive)+'kcal']; }),
       aria:'최근 '+data.length+'번의 활동 칼로리 추이. '+Math.round(first.kcalActive)+'에서 '+Math.round(last.kcalActive)+'킬로칼로리, 가장 낮은 값 '+Math.round(lo0)+', 가장 높은 값 '+Math.round(hi0)+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
       lines:[{ vals:vals, color:'var(--amber)', area:true, tag:function(v){ return String(Math.round(v)); } }] })+
     plChartFoot(first.date, last.date, '단위: kcal')+'</div>';
@@ -6082,7 +6363,8 @@ function plRenderOverloadChart(){
   const maxDur = Math.max.apply(null, durs.concat([1]));
   let html = '<div class="sec-label" role="heading" aria-level="2">최근 8주 변화</div>'+
     '<div class="chart-card"><div class="chart-lbl">주간 총 운동시간 (분)</div>'+
-    plChartHTML({ id:'ovt', n:n, slots:true, lo:0, hi:plNiceRange(0, maxDur).hi, bars:{ vals:durs, color:'var(--blue)' }, xlabels:xlabels,
+    plChartHTML({ id:'ovt', n:n, slots:true, lo:0, hi:plNiceRange(0, maxDur).hi, bars:{ vals:durs, color:'var(--blue)' }, xlabels:xlabels, group:'ov',
+      reads:weekData.map(function(w){ return [w.say, w.totalDur>0 ? '운동 '+Math.round(w.totalDur)+'분' : '운동 기록 없음']; }),
       aria:'최근 8주 주간 운동시간. '+weekData.map(function(w){ return w.say+' '+Math.round(w.totalDur)+'분'; }).join(', ')+'.' })+
     '<div class="ch-foot"><div class="chart-note">각 칸은 7일 합계예요. 아래 날짜는 그 주가 시작한 날이에요.</div></div></div>';
 
@@ -6092,7 +6374,8 @@ function plRenderOverloadChart(){
   if(rpeNums.length>=1){
     const dotsOnly = rpeNums.length<3;
     html += '<div class="chart-card"><div class="chart-lbl">주간 평균 체감 강도 (1~10)</div>'+
-      plChartHTML({ id:'ovr', n:n, slots:true, lo:1, hi:10, xlabels:xlabels,
+      plChartHTML({ id:'ovr', n:n, slots:true, lo:1, hi:10, xlabels:xlabels, group:'ov',
+        reads:weekData.map(function(w){ return [w.say, w.avgRpe!=null ? '평균 체감 강도 '+(Math.round(w.avgRpe*10)/10).toFixed(1) : '체감 강도 기록 없음']; }),
         aria:'최근 8주 주간 평균 체감 강도. '+weekData.filter(function(w){ return w.avgRpe!=null; }).map(function(w){ return w.say+' '+(Math.round(w.avgRpe*10)/10).toFixed(1); }).join(', ')+'. 세로 범위 1에서 10.',
         lines:[{ vals:rpeVals, color:'var(--amber)', w:2.25, noLine:dotsOnly, dotR:dotsOnly ? 4.5 : undefined, tag:dotsOnly ? undefined : function(v){ return (Math.round(v*10)/10).toFixed(1); } }] })+
       '<div class="ch-foot"><div class="chart-note">체감 강도를 적은 주만 점이 찍혀요.</div></div></div>';
@@ -6152,9 +6435,10 @@ function plFitRootFont(){
 
 function plInit(){
   plFitRootFont();
-  window.addEventListener('resize', plFitRootFont);
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden) plFitRootFont(); });
+  window.addEventListener('resize', function(){ plFitRootFont(); plChartFit(); });
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden){ plFitRootFont(); plChartFit(); } });
   plWatchOverlays();
+  plWatchCharts();
   plApplyDarkModePreference();
   plWatchSystemTheme();
   plRestoreRoutine();

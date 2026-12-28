@@ -1772,6 +1772,435 @@ def t_stats_layout_3(env):
         page.context.close()
 
 
+# ════════════════════════════════════════════════════════════════════════════
+# 4. 통계·디자인 개선(4차): 그래프 짚어 보기 · 몸 변화 보는 기간 · 그 전 7일 한 줄
+# ════════════════════════════════════════════════════════════════════════════
+def ko_date(d, wd=False):
+    """앱의 plDateKo 와 같은 모양: 올해가 아니면 연도가 앞에 붙어요."""
+    s_ = (f'{d.year}년 ' if d.year != today_kst().year else '') + f'{d.month}월 {d.day}일'
+    return s_ + (f' ({"월화수목금토일"[d.weekday()]})' if wd else '')
+
+
+def daily_body(days=60, step=0.1, waist_every=7):
+    t = today_kst()
+    return [{'id': 'p%d' % i, 'date': iso(t - datetime.timedelta(days=i)), 'weight': round(70.0 + i * step, 2),
+             'restingHr': 60 + (i % 3), 'waist': round(80.0 + i * 0.02, 1) if i % waist_every == 0 else None} for i in range(days)]
+
+
+def chart_rect(page, cid):
+    page.evaluate("(id)=>document.querySelector('.ch-plot[data-ch=\"'+id+'\"]').scrollIntoView({block:'center'})", cid)
+    page.wait_for_timeout(60)
+    return page.evaluate("""(id)=>{ const r=document.querySelector('.ch-plot[data-ch="'+id+'"]').getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height} }""", cid)
+
+
+def hover_chart(page, cid, f):
+    r = chart_rect(page, cid)
+    page.mouse.move(r['x'] + r['w'] * f, r['y'] + r['h'] * 0.5)
+    page.wait_for_timeout(40)
+
+
+def read_state(page, cid):
+    return page.evaluate("""(id)=>{ const rd=document.querySelector('.ch-read[data-ch="'+id+'"]'); const sel=document.querySelector('.ch-plot[data-ch="'+id+'"] .ch-sel');
+      const ln=sel.querySelector('line');
+      return { text:rd.innerText, on:rd.classList.contains('on'), idx:rd.getAttribute('data-idx'), vis:sel.getAttribute('visibility'),
+               x:parseFloat(ln.getAttribute('x1')), dots:Array.from(sel.querySelectorAll('circle')).map(c=>c.getAttribute('visibility')) } }""", cid)
+
+
+def fire(page, cid, typ, f, fy=0.5, pointer='touch', pid=7):
+    """손가락(터치) 이벤트를 흉내 내요. f·fy 는 그래프 영역 안의 가로·세로 비율."""
+    r = page.evaluate("""(id)=>{ const r=document.querySelector('.ch-plot[data-ch="'+id+'"]').getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height} }""", cid)
+    page.evaluate("""([id,typ,x,y,pt,pid])=>{ const el=document.querySelector('.ch-plot[data-ch="'+id+'"] .ch-hit');
+      el.dispatchEvent(new PointerEvent(typ,{bubbles:true,cancelable:true,pointerId:pid,pointerType:pt,clientX:x,clientY:y,button:0,buttons:typ==='pointerup'?0:1,isPrimary:true})); }""",
+                  [cid, typ, r['x'] + r['w'] * f, r['y'] + r['h'] * fy, pointer, pid])
+
+
+HINT = '눌러서 값 보기'
+
+
+@test('그래프 짚어 보기: 마우스를 올리거나 손가락으로 누르면 그날 값이 나오고, 옮기면 따라가며, 벗어나면 안내로 돌아갑니다')
+def t_chart_tap_read(env):
+    t = today_kst()
+    recs = make_records(80)
+    for i in range(3):                                # 활동 칼로리 그래프는 최근 7번 중 2번 이상 값이 있어야 그려져요
+        r = blank('w_kc%d' % i, iso(t - datetime.timedelta(days=i)), '훌라후프', 30)
+        r['kcalActive'] = 180 + i
+        r['avgHr'] = 120 + i
+        recs.append(r)
+    db = {'logs/' + UID: make_doc(recs, daily_body(60))}
+    page = env.new_page(db=db)
+    page.evaluate("plGoTab('stats')")
+    page.evaluate("document.getElementById('pl-more-stats').open = true")
+    # 모든 그래프에 짚는 영역과 안내 줄이 있고, 화면 읽기에서는 빠지며(aria-hidden), 새로 포커스를 받는 곳이 생기지 않습니다
+    info = page.evaluate("""()=>({
+      ids:Array.from(document.querySelectorAll('.ch-plot[data-ch]')).map(e=>e.getAttribute('data-ch')),
+      hits:document.querySelectorAll('.ch-hit').length, reads:document.querySelectorAll('.ch-read').length,
+      readsHidden:document.querySelectorAll('.ch-read[aria-hidden="true"]').length,
+      hitsFocusable:document.querySelectorAll('.ch-hit[tabindex],.ch-hit[role],.ch-hit[href]').length,
+      hint:Array.from(document.querySelectorAll('.ch-read')).map(e=>e.textContent),
+      ta:getComputedStyle(document.querySelector('.ch-hit')).touchAction,
+      inImg:Array.from(document.querySelectorAll('.ch-hit')).every(e=>!!e.closest('.ch[role="img"]')),
+      labels:Array.from(document.querySelectorAll('.ch[role="img"]')).filter(e=>!e.getAttribute('aria-label')).length })""")
+    check(set(['wt', 'wa', 'rhr', 'lnm', 'lnw', 'hr', 'kc', 'ovt', 'ovr']) <= set(info['ids']), f'짚을 수 있는 그래프 목록: {info["ids"]}')
+    eq(info['hits'], info['reads'], '짚는 영역 수 = 안내 줄 수')
+    eq(info['readsHidden'], info['reads'], '안내 줄은 화면 읽기에서 빠져야 합니다')
+    eq(info['hitsFocusable'], 0, '짚는 영역에 포커스·역할이 붙으면 안 됩니다')
+    check(all(h == HINT for h in info['hint']), f'처음에는 안내 문구만: {info["hint"]}')
+    eq(info['ta'], 'pan-y', '세로 스크롤은 화면이 하도록')
+    check(info['inImg'] and info['labels'] == 0, '그래프는 role=img + 설명을 그대로 가져야 합니다')
+
+    # 몸무게(60일, 매일 잼, 하루 0.1kg씩 늘어남 → 오늘 70.0, i일 전 70.0+0.1i). 그래프 가로 25% 자리 → 59일 중 13번째 날(46일 전)
+    hover_chart(page, 'wt', 0.25)
+    st = read_state(page, 'wt')
+    want = f'{ko_date(t - datetime.timedelta(days=46), True)} · 74.6kg · 7일 평균 74.9kg'
+    eq(st['text'], want, '몸무게 읽기 글')
+    check(st['on'] and st['vis'] == 'visible' and st['dots'] == ['visible', 'visible'], f'선택 표시(세로 선·점 둘): {st}')
+    xs = page.evaluate("PL_CH_DATA.wt.px")
+    check(abs(st['x'] - xs[int(st['idx'])]) < 0.01 and 12 <= st['x'] <= 288, f'세로 선 위치가 그 날짜 자리여야 합니다: {st["x"]}')
+    # 옆으로 옮기면 따라가고(날짜가 바뀜), 끝까지 가도 마지막 날(오늘)에서 멈춥니다
+    hover_chart(page, 'wt', 0.75)
+    st2 = read_state(page, 'wt')
+    check(st2['text'] != st['text'] and int(st2['idx']) > int(st['idx']), f'오른쪽으로 가면 더 최근 날짜: {st2["text"]}')
+    hover_chart(page, 'wt', 0.995)
+    check(read_state(page, 'wt')['text'].startswith(ko_date(t, True)), '오른쪽 끝은 오늘: ' + read_state(page, 'wt')['text'])
+    hover_chart(page, 'wt', 0.005)
+    check(read_state(page, 'wt')['text'].startswith(ko_date(t - datetime.timedelta(days=59), True)), '왼쪽 끝은 첫 기록: ' + read_state(page, 'wt')['text'])
+    # 허리둘레(일주일에 한 번, 7일 평균 없음): 가운데 → 28일 전
+    hover_chart(page, 'wa', 0.5)
+    eq(read_state(page, 'wa')['text'], f'{ko_date(t - datetime.timedelta(days=28), True)} · 80.6cm', '허리둘레 읽기 글')
+    check(read_state(page, 'wt')['text'] == HINT and not read_state(page, 'wt')['on'] and read_state(page, 'wt')['vis'] == 'hidden',
+          '다른 그래프를 짚으면 먼저 짚던 그래프의 값은 지워져야 합니다')
+    # 안정시 심박수
+    hover_chart(page, 'rhr', 0.5)
+    check('bpm' in read_state(page, 'rhr')['text'] and '7일 평균' in read_state(page, 'rhr')['text'], read_state(page, 'rhr')['text'])
+    # 마우스가 그래프를 벗어나면 안내로 돌아갑니다
+    page.mouse.move(2, 2)
+    page.wait_for_timeout(40)
+    st = read_state(page, 'rhr')
+    check(st['text'] == HINT and not st['on'] and st['vis'] == 'hidden', f'벗어나면 지워져야 합니다: {st}')
+
+    # 같은 묶음(운동과 몸의 변화, 최근 8주)은 같은 주가 함께 선택되고, 각자 자기 값을 말합니다
+    hover_chart(page, 'lnm', 0.52)
+    a, b = read_state(page, 'lnm'), read_state(page, 'lnw')
+    eq(a['idx'], b['idx'], '같은 주')
+    check('운동' in a['text'] and '시작한 주' in a['text'], a['text'])
+    check('몸무게' in b['text'] and '시작한 주' in b['text'], b['text'])
+    check(a['vis'] == 'visible' and b['vis'] == 'visible', '두 그래프 모두 선택 표시')
+    hover_chart(page, 'ovt', 0.1)
+    a, b = read_state(page, 'ovt'), read_state(page, 'ovr')
+    eq(a['idx'], b['idx'], '최근 8주 두 그래프도 같은 주')
+    check(read_state(page, 'lnm')['text'] == HINT, '다른 묶음을 짚으면 앞 묶음은 지워져야 합니다')
+    # 최근 7번의 심박수·칼로리: 날짜 + 종류 + 값
+    hover_chart(page, 'hr', 0.5)
+    check('평균' in read_state(page, 'hr')['text'] and 'bpm' in read_state(page, 'hr')['text'], read_state(page, 'hr')['text'])
+    hover_chart(page, 'kc', 0.5)
+    check('kcal' in read_state(page, 'kc')['text'], read_state(page, 'kc')['text'])
+    no_errors(page)
+
+    # 손가락: 톡 누르면 값이 나오고 손가락을 떼도 남아 있으며, 다른 곳을 누르면 지워집니다
+    page.mouse.move(2, 2)
+    chart_rect(page, 'wt')
+    fire(page, 'wt', 'pointerdown', 0.25)
+    eq(read_state(page, 'wt')['text'], HINT, '누르는 순간에는 아직 안 보여요(세로 스크롤일 수 있어서). 떼면 보여요')
+    fire(page, 'wt', 'pointerup', 0.25)
+    eq(read_state(page, 'wt')['text'], want, '톡 누르면 그 날짜 값')
+    page.evaluate("document.querySelector('#scr-stats h1').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',pointerId:8}))")
+    eq(read_state(page, 'wt')['text'], HINT, '다른 곳을 누르면 지워져야 합니다')
+    # 가로로 밀기: 미는 동안 따라가고, 뗀 뒤에도 마지막 자리 값이 남습니다
+    fire(page, 'wt', 'pointerdown', 0.2, 0.5, pid=9)
+    fire(page, 'wt', 'pointermove', 0.4, 0.52, pid=9)
+    mid = read_state(page, 'wt')
+    check(mid['on'], '가로로 밀면 값이 나와야 합니다')
+    fire(page, 'wt', 'pointermove', 0.8, 0.52, pid=9)
+    end = read_state(page, 'wt')
+    check(int(end['idx']) > int(mid['idx']), '더 밀면 더 최근 날짜')
+    fire(page, 'wt', 'pointerup', 0.8, 0.52, pid=9)
+    eq(read_state(page, 'wt')['text'], end['text'], '손가락을 떼도 값은 남아 있어야 합니다')
+    # 세로로 밀면(화면 스크롤) 값이 나오지 않고, 브라우저가 스크롤로 넘겨 pointercancel 이 오면 지워집니다
+    fire(page, 'wa', 'pointerdown', 0.5, 0.2, pid=10)
+    fire(page, 'wa', 'pointermove', 0.5, 0.9, pid=10)
+    eq(read_state(page, 'wa')['text'], HINT, '세로로 밀 때는 값을 보여 주지 않아요')
+    page.evaluate("document.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerType:'touch',pointerId:10}))")
+    check(read_state(page, 'wt')['text'] == HINT, 'pointercancel 이면 지워져야 합니다')
+    no_errors(page)
+
+
+@test('그래프 짚어 보기: 값이 없는 칸(몸무게 기록 없는 주 등)은 "기록 없음"으로 말하고, 오류가 나지 않습니다')
+def t_chart_read_gaps(env):
+    t = today_kst()
+    # 몸무게는 최근 3주 안에만 있고(그 전 주들은 기록 없음), 운동은 많음
+    body = [{'id': 'g%d' % i, 'date': iso(t - datetime.timedelta(days=i)), 'weight': round(70.0 + i * 0.1, 2)} for i in range(0, 20)]
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(90), body)})
+    page.evaluate("plGoTab('stats')")
+    r = chart_rect(page, 'lnw')
+    page.mouse.move(r['x'] + r['w'] * 0.05, r['y'] + r['h'] * 0.5)
+    page.wait_for_timeout(40)
+    a, b = read_state(page, 'lnm'), read_state(page, 'lnw')
+    check('운동' in a['text'], a['text'])
+    check('몸무게 기록 없음' in b['text'], b['text'])
+    check(b['dots'] == ['hidden'], f'값이 없는 칸에는 점을 찍지 않아요: {b["dots"]}')
+    page.mouse.move(r['x'] + r['w'] * 0.97, r['y'] + r['h'] * 0.5)
+    page.wait_for_timeout(40)
+    check('평균 몸무게' in read_state(page, 'lnw')['text'], read_state(page, 'lnw')['text'])
+    no_errors(page)
+
+
+@test('몸 변화 기간: 30일·90일·1년·전체를 고르면 세 그래프가 함께 바뀌고, 이 기기에만 저장되어 다시 열어도 그대로입니다')
+def t_body_range(env):
+    t = today_kst()
+    db = {'logs/' + UID: make_doc(make_records(60), daily_body(200, 0.05, 7))}
+    page = env.new_page(db=db)
+    page.evaluate("plGoTab('stats')")
+    def st():
+        return page.evaluate("""()=>({ bar:!document.getElementById('pl-body-range').hidden,
+          pressed:Array.from(document.querySelectorAll('#pl-body-range button')).filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.range),
+          sel:Array.from(document.querySelectorAll('#pl-body-range button.sel')).map(b=>b.dataset.range),
+          n:['wt','wa','rhr'].map(k=>PL_CH_DATA[k]?PL_CH_DATA[k].px.length:0),
+          aria:['pl-weight-trend-chart','pl-waist-trend-chart','pl-rhr-trend-chart'].map(i=>(document.querySelector('#'+i+' .ch')||{getAttribute:()=>''}).getAttribute('aria-label')),
+          dates:Array.from(document.querySelectorAll('#pl-weight-trend-chart .chart-dates span')).map(e=>e.textContent),
+          ls:localStorage.getItem('pl-body-range'), top:document.getElementById('pl-stats-body-title').innerText }) """)
+    s0 = st()
+    check(s0['bar'] and s0['pressed'] == ['90'] and s0['sel'] == ['90'], f'처음에는 90일이 눌려 있어야 합니다: {s0}')
+    eq(s0['top'], '몸 변화', '제목')
+    eq(s0['n'][0], 90, '몸무게 점 개수(90일, 매일 잼)')
+    check(all('최근 90일' in a for a in s0['aria']), '읽기 설명에 기간이 있어야 합니다: ' + str(s0['aria']))
+    eq(s0['dates'], [ko_date(t - datetime.timedelta(days=89)), ko_date(t)], '아래 처음·끝 날짜(끝은 오늘)')
+    eq(s0['ls'], None, '아직 고르지 않았으면 저장도 없습니다')
+    chips = {'30': 30, '90': 90, '365': 200, 'all': 200}
+    for r_, n_ in chips.items():
+        page.click(f'#pl-body-range button[data-range="{r_}"]')
+        s1 = st()
+        check(s1['pressed'] == [r_] and s1['sel'] == [r_], f'{r_}: 눌린 단추: {s1["pressed"]}')
+        eq(s1['n'][0], n_, f'{r_}: 몸무게 점 개수')
+        eq(s1['ls'], r_, f'{r_}: 저장된 값')
+        name = {'30': '최근 30일', '90': '최근 90일', '365': '최근 1년', 'all': '전체 기간'}[r_]
+        check(all(name in a for a in s1['aria']), f'{r_}: 세 그래프 모두 같은 기간이어야 합니다: {s1["aria"]}')
+        if r_ == '30':
+            eq(s1['dates'], [ko_date(t - datetime.timedelta(days=29)), ko_date(t)], '30일: 처음·끝 날짜')
+            eq(s1['n'][1], 5, '30일: 허리둘레 점(7일마다 → 5개)')
+        if r_ == 'all':
+            eq(s1['dates'][0], ko_date(t - datetime.timedelta(days=199)), '전체: 처음은 첫 기록 날짜')
+            eq(s1['n'][1], 29, '전체: 허리둘레 점(200일 동안 7일마다 → 29개)')
+        no_errors(page)
+    # 다시 열어도(새로고침) 마지막에 고른 기간이 그대로입니다
+    page.reload()
+    wait_ready(page)
+    page.evaluate("plGoTab('stats')")
+    s2 = st()
+    check(s2['pressed'] == ['all'] and s2['n'][0] == 200, f'새로고침 뒤에도 전체: {s2}')
+    # 키보드: 단추를 눌러도 포커스가 그 단추에 남아 있습니다(다시 그리지 않으니까)
+    page.focus('#pl-body-range button[data-range="30"]')
+    page.keyboard.press('Enter')
+    foc = page.evaluate("({r:document.activeElement.dataset.range, p:document.activeElement.getAttribute('aria-pressed')})")
+    eq(foc, {'r': '30', 'p': 'true'}, '포커스')
+    # 저장소가 막혀 있어도(사생활 보호 모드 등) 오류 없이 바뀝니다
+    page.evaluate("()=>{ Storage.prototype.setItem = function(){ throw new Error('막힘'); }; }")
+    page.click('#pl-body-range button[data-range="365"]')
+    eq(st()['n'][0], 200, '저장이 막혀도 그래프는 바뀌어야 합니다')
+    no_errors(page)
+    # 이상한 저장 값은 무시하고 90일로
+    page = env.new_page(db=db, extra_init='try{localStorage.setItem("pl-body-range","abc")}catch(e){}')
+    page.evaluate("plGoTab('stats')")
+    eq(page.evaluate("Array.from(document.querySelectorAll('#pl-body-range button.sel')).map(b=>b.dataset.range)"), ['90'], '이상한 값은 90일')
+    no_errors(page)
+
+
+@test('몸 변화 기간: 기록한 날짜 간격대로 그리고, 고른 기간에 기록이 모자라면 안내를 보이며, 모든 기록이 30일 안이면 단추를 숨깁니다')
+def t_body_range_edges(env):
+    t = today_kst()
+    d = lambda i: iso(t - datetime.timedelta(days=i))
+    # ① 사이가 비면 그만큼 비어 보여야 합니다: 80·79·78일 전 / 2·1·0일 전
+    rows = [{'id': 'x%d' % i, 'date': d(i), 'weight': 70.0 + i * 0.01} for i in (80, 79, 78, 2, 1, 0)]
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(30), rows)})
+    page.evaluate("plGoTab('stats')")
+    px = page.evaluate("PL_CH_DATA.wt.px")
+    eq(len(px), 6, '점 6개')
+    step = px[1] - px[0]
+    check(abs(step - 276 / 80) < 0.1, f'하루 간격: {step}')
+    check(abs((px[3] - px[2]) - 276 * 76 / 80) < 0.3, f'76일 빈 틈이 그대로 보여야 합니다: {px[3] - px[2]}')
+    check(abs(px[0] - 12) < 0.01 and abs(px[5] - 288) < 0.01, f'처음은 왼쪽 끝, 오늘은 오른쪽 끝: {px[0]}, {px[5]}')
+    check('7일 평균' not in page.inner_text('#pl-weight-trend-chart'), '드문 기록은 7일 평균 선을 그리지 않아요')
+    # ② 30일을 고르면 그 안에 기록이 3개 → 그래프, 7일 → 모자람
+    page.click('#pl-body-range button[data-range="30"]')
+    eq(page.evaluate("PL_CH_DATA.wt.px.length"), 3, '30일 안의 기록')
+    rows2 = [{'id': 'y%d' % i, 'date': d(i), 'weight': 70.0 + i * 0.01} for i in (100, 99, 98, 0)]
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(30), rows2)})
+    page.evaluate("plGoTab('stats')")
+    page.click('#pl-body-range button[data-range="30"]')
+    box = page.inner_text('#pl-weight-trend-chart')
+    check('최근 30일 안에는 기록이 1개뿐이에요' in box and '더 긴 기간' in box, '기록이 1개뿐일 때 안내: ' + box)
+    check(page.evaluate("document.querySelectorAll('#pl-weight-trend-chart .ch').length") == 0, '그래프는 그리지 않아요')
+    check('처음' in box and '지금' in box, '변화 글은 그대로 보여 줘요: ' + box)
+    page.click('#pl-body-range button[data-range="all"]')
+    eq(page.evaluate("PL_CH_DATA.wt.px.length"), 4, '전체로 바꾸면 그래프')
+    check('안에는 기록이' not in page.inner_text('#pl-weight-trend-chart'), '안내는 사라져야 합니다')
+    # 기록이 하나도 없는 기간
+    rows3 = [{'id': 'z%d' % i, 'date': d(i), 'weight': 70.0 + i * 0.01} for i in (100, 99, 98)]
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(30), rows3)})
+    page.evaluate("plGoTab('stats')")
+    page.click('#pl-body-range button[data-range="30"]')
+    check('최근 30일 안에는 기록이 없어요' in page.inner_text('#pl-weight-trend-chart'), page.inner_text('#pl-weight-trend-chart'))
+    no_errors(page)
+    # ③ 모든 몸 기록이 최근 30일 안 → 어느 기간을 골라도 같으니 단추를 숨깁니다
+    rows4 = [{'id': 'w%d' % i, 'date': d(i), 'weight': 70.0 + i * 0.1} for i in range(0, 20)]
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(30), rows4)})
+    page.evaluate("plGoTab('stats')")
+    eq(page.evaluate("document.getElementById('pl-body-range').hidden"), True, '단추 줄 숨김')
+    eq(page.evaluate("PL_CH_DATA.wt.px.length"), 20, '그래프는 그대로')
+    # ④ 몸 기록이 아예 없으면 제목·단추·그래프 모두 없음
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(30), [])})
+    page.evaluate("plGoTab('stats')")
+    check(page.evaluate("document.getElementById('pl-body-range').hidden") and page.inner_text('#pl-stats-body-title') == '', '몸 기록이 없으면 아무것도 없어야 합니다')
+    no_errors(page)
+    # ⑤ 둘러보기: 기간을 바꿀 수 있고, 이 기기에는 아무것도 쓰지 않습니다
+    page = env.new_page(user=None, wait=False)
+    page.wait_for_selector('#login-screen:not(.hide)')
+    page.click('.login-demo')
+    page.wait_for_function("PL_DEMO===true && PL_LOADED===true")
+    page.evaluate("plGoTab('stats')")
+    check(not page.evaluate("document.getElementById('pl-body-range').hidden"), '둘러보기에서도 단추가 보여야 합니다(예시 기록이 30일보다 길어요)')
+    before = page.evaluate(LS_KEYS)
+    n_all = page.evaluate("PL_CH_DATA.wt.px.length")
+    page.click('#pl-body-range button[data-range="30"]')
+    check(page.evaluate("PL_CH_DATA.wt.px.length") < n_all, '둘러보기에서도 기간이 바뀝니다')
+    hover_chart(page, 'wt', 0.5)
+    check(read_state(page, 'wt')['on'], '둘러보기에서도 그래프를 짚으면 값이 나옵니다')
+    eq(page.evaluate(LS_KEYS), before, '둘러보는 중에는 이 기기에 아무것도 쓰지 않습니다')
+    eq(writes(page), 0, '서버 쓰기 횟수')
+    no_errors(page)
+
+
+@test('분석 맨 위: 최근 7일 보기에서 "그 전 7일"의 횟수·시간을 숫자만 알려 주고, 판단하는 말은 하지 않으며, 이번 달 보기·기록 없음에서는 숨깁니다')
+def t_summary_prev(env):
+    t = today_kst()
+    day = lambda i: iso(t - datetime.timedelta(days=i))
+    recs = []
+    # 최근 7일: 2회 60분 / 그 전 7일: 유산소 3회(40+40+15=95분) + 근력 1 + 쉼 1(세지 않아요)
+    for i, dur in ((0, 30), (3, 30)):
+        recs.append(blank('w_a%d' % i, day(i), '훌라후프', dur))
+    for i, dur in ((7, 40), (9, 40), (13, 15)):
+        recs.append(blank('w_b%d' % i, day(i), '걷기', dur))
+    st_ = blank('w_s1', day(10), '근력', 0); st_['exercises'] = [{'name': '푸시업', 'unit': '회', 'sets': [10, 10]}]
+    recs.append(st_)
+    recs.append(blank('r_1', day(11), '휴식', 0))
+    recs.append(blank('w_old', day(14), '러닝', 50))       # 14일 전은 '그 전 7일'에 들어가지 않아요
+    page = env.new_page(db={'logs/' + UID: make_doc(recs, [])})
+    page.evaluate("plGoTab('stats')")
+    txt = page.inner_text('#pl-summary-prev')
+    eq(txt, f'그 전 7일({ko_date(t - datetime.timedelta(days=13))}~{ko_date(t - datetime.timedelta(days=7))})은 3회, 95분이었어요.', '그 전 7일 문장')
+    for bad in ('줄', '늘', '모자', '더 많', '더 적', '부족', '나쁘', '좋', '▲', '▼'):
+        check(bad not in txt, f'판단하는 말이 있으면 안 됩니다({bad}): {txt}')
+    # 위쪽 4칸은 최근 7일 값 그대로(2회 60분)
+    check('2' in page.inner_text('#pl-summary-grid') and '60분' in page.inner_text('#pl-summary-grid'), page.inner_text('#pl-summary-grid'))
+    # 이번 달 보기 → 숨김
+    page.evaluate("plSetPeriod('month')")
+    check(page.evaluate("document.getElementById('pl-summary-prev').hidden") and page.inner_text('#pl-summary-prev') == '', '월 보기에서는 숨김')
+    page.evaluate("plSetPeriod('week')")
+    check(not page.evaluate("document.getElementById('pl-summary-prev').hidden"), '7일 보기로 돌아오면 다시 보임')
+    # 그 전 7일에 기록이 없으면 숨김
+    only_now = [r for r in recs if r['date'] >= day(6)]
+    page = env.new_page(db={'logs/' + UID: make_doc(only_now, [])})
+    page.evaluate("plGoTab('stats')")
+    check(page.evaluate("document.getElementById('pl-summary-prev').hidden"), '비교할 기록이 없으면 숨김')
+    # 이번 7일은 비었고 그 전 7일만 있으면 → 숫자만 알려 줍니다
+    only_prev = [r for r in recs if day(13) <= r['date'] <= day(7)]
+    page = env.new_page(db={'logs/' + UID: make_doc(only_prev, [])})
+    page.evaluate("plGoTab('stats')")
+    check('3회, 95분' in page.inner_text('#pl-summary-prev'), page.inner_text('#pl-summary-prev'))
+    no_errors(page)
+
+
+@test('분석 화면: 폭 390·375·320, 어두운 화면, 큰 글자에서 기간 단추·짚은 값 줄·그 전 7일 줄이 넘치거나 겹치지 않습니다')
+def t_stats_layout_4(env):
+    t = today_kst()
+    body = daily_body(150, 0.03, 5)
+    db = {'logs/' + UID: make_doc(make_records(80), body)}
+    for vw, dark, big in ((390, False, None), (375, False, '23px'), (320, False, None), (320, True, '26px'), (390, True, None)):
+        page = env.new_page(db=db, viewport=(vw, 900), dark=dark)
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        page.evaluate("plGoTab('stats')")
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        for r_ in ('30', 'all'):
+            page.click(f'#pl-body-range button[data-range="{r_}"]')
+            page.wait_for_timeout(80)
+            # 가장 긴 값 줄(몸무게: 날짜 · 값 · 7일 평균)을 띄워 둔 채로 점검합니다
+            hover_chart(page, 'wt', 0.5)
+            check(read_state(page, 'wt')['on'], label + ' 값 줄이 떠야 합니다')
+            page.evaluate("document.getElementById('pl-body-range').scrollIntoView({block:'start'})")
+            audit(page, '#scr-stats', f'{label} {r_}')
+            shot(page, f'stats4-{vw}{"-dark" if dark else ""}{"-big" if big else ""}-{r_}')
+            ov = page.evaluate("""()=>{ const rd=document.querySelector('.ch-read[data-ch="wt"]'); const r=rd.getBoundingClientRect(), p=rd.parentElement.getBoundingClientRect();
+              return { right:r.right, pr:p.right, h:r.height, lh:parseFloat(getComputedStyle(rd).lineHeight) } }""")
+            check(ov['right'] <= ov['pr'] + 1, f'{label}: 값 줄이 카드 밖으로 나갑니다 {ov}')
+        page.evaluate("document.getElementById('pl-summary-prev').scrollIntoView()")
+        audit(page, '#scr-stats', label + ' 맨 위')
+        no_errors(page, label)
+        page.context.close()
+
+
+@test('그래프 짚어 보기: 값 줄의 높이가 미리 맞춰져 있어서, 훑는 동안 값이 바뀌어도 그래프가 위아래로 움직이지 않습니다')
+def t_chart_read_no_jitter(env):
+    db = {'logs/' + UID: make_doc(make_records(80), daily_body(150, 0.03, 5))}
+    for vw, big in ((390, None), (320, None), (375, '23px'), (320, '26px')):
+        page = env.new_page(db=db, viewport=(vw, 900))
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        page.evaluate("plGoTab('stats')")
+        page.evaluate("document.getElementById('pl-more-stats').open = true")
+        label = f'폭 {vw} {big or "기본 글자"}'
+        tops = {}
+        for cid in ('wt', 'wa', 'lnw', 'ovr'):
+            page.evaluate("(id)=>document.querySelector('.ch-plot[data-ch=\"'+id+'\"]').scrollIntoView({block:'center'})", cid)
+            page.wait_for_timeout(50)
+            def top():
+                # 카드 맨 위에서 그래프까지의 거리(화면이 스크롤돼도 같은 값이라, 카드 안에서 위아래로 움직이는지만 보여요)
+                return page.evaluate("(id)=>{ const p=document.querySelector('.ch-plot[data-ch=\"'+id+'\"]'); return p.getBoundingClientRect().top-p.closest('.chart-card').getBoundingClientRect().top }", cid)
+            idle = top()
+            hs = []
+            for f in (0.03, 0.2, 0.37, 0.55, 0.72, 0.9, 0.99):
+                hover_chart(page, cid, f)
+                check(read_state(page, cid)['on'], f'{label} {cid}: 값이 나와야 합니다')
+                check(abs(top() - idle) < 0.6, f'{label} {cid}: 값이 바뀌자 그래프가 움직였습니다({idle} → {top()}) f={f}')
+                hs.append(page.evaluate("(id)=>document.querySelector('.ch-read[data-ch=\"'+id+'\"]').getBoundingClientRect().height", cid))
+            check(max(hs) - min(hs) < 0.6, f'{label} {cid}: 값 줄 높이가 달라졌습니다 {hs}')
+            tops[cid] = hs[0]
+            page.mouse.move(2, 2)
+            page.wait_for_timeout(30)
+            check(abs(top() - idle) < 0.6, f'{label} {cid}: 지운 뒤에도 그대로여야 합니다')
+        if vw == 390 and not big:
+            lh = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.ch-read')).lineHeight)")
+            check(all(h <= lh * 1.05 for h in tops.values()), f'{label}: 보통 폭·글자에서는 한 줄만 차지해야 합니다 {tops} (줄 높이 {lh})')
+        no_errors(page, label)
+        page.context.close()
+
+
+@test('그래프 아래 날짜: 화면이 좁거나 글자가 커도 보이는 날짜끼리 겹치지 않고, 가장 오른쪽(최근) 날짜는 늘 보입니다')
+def t_chart_xlabels_no_overlap(env):
+    db = {'logs/' + UID: make_doc(make_records(90), daily_body(100, 0.05, 7))}
+    for vw, big, dark in ((390, None, False), (375, '23px', False), (320, None, False), (320, '26px', True)):
+        page = env.new_page(db=db, viewport=(vw, 900), dark=dark)
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        page.evaluate("plGoTab('stats')")
+        page.evaluate("document.getElementById('pl-more-stats').open = true")
+        page.wait_for_timeout(80)
+        label = f'폭 {vw} {big or "기본 글자"}'
+        res = page.evaluate("""()=>Array.from(document.querySelectorAll('.ch-xs')).map(box=>{
+          const spans = Array.from(box.children);
+          const vis = spans.map((sp,i)=>({sp,i})).filter(o=>getComputedStyle(o.sp).visibility!=='hidden');
+          const rects = vis.map(o=>{ const r=document.createRange(); r.selectNodeContents(o.sp); const b=r.getBoundingClientRect(); return {l:b.left,r:b.right,i:o.i,t:o.sp.textContent} });
+          return { n:spans.length, lastShown: vis.length>0 && vis[vis.length-1].i===spans.length-1, rects, vw:window.innerWidth } })""")
+        check(len(res) >= 3, f'{label}: 날짜 줄이 3개(12주·8주·8주) 있어야 합니다: {len(res)}')
+        for box in res:
+            check(box['lastShown'], f'{label}: 가장 오른쪽 날짜가 보여야 합니다')
+            check(len(box['rects']) >= 2, f'{label}: 날짜가 둘 이상 보여야 합니다: {box["rects"]}')
+            for a, b in zip(box['rects'], box['rects'][1:]):
+                check(a['r'] + 2 <= b['l'], f'{label}: 날짜가 겹칩니다 "{a["t"]}"({a["l"]:.0f}~{a["r"]:.0f}) / "{b["t"]}"({b["l"]:.0f}~{b["r"]:.0f})')
+            check(all(r['l'] >= -1 and r['r'] <= box['vw'] + 1 for r in box['rects']), f'{label}: 날짜가 화면 밖으로 나갑니다')
+        no_errors(page, label)
+        page.context.close()
+
+
 # ── 실행 ─────────────────────────────────────────────────────────────────────
 def main():
     from playwright.sync_api import sync_playwright
