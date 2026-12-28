@@ -200,8 +200,6 @@ svg text{font-variant-numeric:tabular-nums;}
 .trend-card-val{font-size:var(--fs-6);font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px;line-height:1;}
 .trend-card-unit{font-size:var(--fs-1);font-weight:500;color:var(--text-dim);}
 .trend-card-delta{font-size:var(--fs-1);margin-top:4px;font-weight:600;}
-.trend-card-delta.up{color:var(--green-tx);}
-.trend-card-delta.down{color:var(--red-tx);}
 .trend-card-delta.neutral{color:var(--text-faint);}
 .spark{position:absolute;bottom:0;right:0;opacity:.18;}
 
@@ -309,8 +307,8 @@ svg text{font-variant-numeric:tabular-nums;}
 .h-row-hr{font-size:var(--fs-5);font-weight:800;font-variant-numeric:tabular-nums;line-height:1;}
 .h-row-hrunit{font-size:var(--fs-1);color:var(--text-dim);font-weight:600;}
 .h-row-delta{font-size:var(--fs-1);font-weight:700;font-variant-numeric:tabular-nums;}
-.h-row-delta.down{color:var(--green-tx);}
-.h-row-delta.up{color:var(--red-tx);}
+.h-row-delta.good{color:var(--green-tx);}      /* 설정의 몸무게 목표 쪽으로 움직였을 때만 초록 */
+.h-row-delta.neutral{color:var(--text-dim);}   /* 그 밖의 변화는 좋고 나쁨을 가리지 않는 회색(빨강은 쓰지 않아요) */
 .h-row-delta.same{color:var(--text-faint);}
 .h-row-delta.hr{color:var(--text-dim);}   /* 지난 운동과의 심박수 차이는 좋고 나쁨이 아니라서 중립(회색) */
 .h-row-side{flex-shrink:0;text-align:right;font-size:var(--fs-1);color:var(--text-dim);
@@ -848,6 +846,7 @@ svg text{font-variant-numeric:tabular-nums;}
     <div id="pl-weight-trend-chart"></div>
     <div id="pl-waist-trend-chart"></div>
     <div id="pl-rhr-trend-chart"></div>
+    <div id="pl-body-exercise-chart"></div>
     <div id="pl-stats-chart-area"></div>
     <div id="pl-month-compare-section">
       <div class="sec-label" role="heading" aria-level="2">이번 달 · 지난달 비교</div>
@@ -900,7 +899,7 @@ svg text{font-variant-numeric:tabular-nums;}
     <div class="form-group"><label class="form-lbl" for="s-age">나이 <span class="lbl-hint">(선택)</span></label><input class="form-input" type="number" id="s-age" placeholder="예: 35"></div>
     <div class="form-group"><label class="form-lbl" for="s-gender">성별 <span class="lbl-hint">(칼로리 추정용 · 선택)</span></label>
       <select class="form-input" id="s-gender"><option value="">선택 안 함</option><option value="M">남성</option><option value="F">여성</option></select></div>
-    <div class="calc-hint" style="margin-bottom:10px;">나이를 입력하면 이론적 최대심박수(220-나이)를 참고로 보여 드리고, 평균 심박수로 운동 강도(낮음·보통·높음)도 색으로 알려 드려요.</div>
+    <div class="calc-hint" style="margin-bottom:10px;">나이를 입력하면 이론적 최대심박수(220-나이)를 참고로 보여 드리고, 평균 심박수로 운동 강도(낮음·보통·높음)를 추정해서 색으로 알려 드려요. 심박수가 없는 기록은 체감 강도로 추정해요. 정확히 잰 값이 아니라 참고용이에요.</div>
     <div class="form-group"><label class="form-lbl" for="s-main-type">주로 하는 운동 <span class="lbl-hint">(선택)</span></label>
       <select class="form-input" id="s-main-type"><option value="">정하지 않음</option></select></div>
     <div class="form-group"><label class="form-lbl" for="s-body-goal">몸무게 목표 <span class="lbl-hint">(선택)</span></label>
@@ -965,6 +964,7 @@ svg text{font-variant-numeric:tabular-nums;}
     <div class="calc-hint" id="b-bmi-display">키를 설정에 입력하면 BMI가 자동 계산돼요.</div>
     <div class="form-group"><label class="form-lbl" for="b-waist">허리둘레 (cm)</label><input class="form-input" type="number" step="0.1" id="b-waist" placeholder="예: 78" oninput="plUpdateWhtrPreview()"></div>
     <div class="calc-hint" id="b-whtr-display">키를 설정에 입력하면 허리-신장비(WHtR)가 계산돼요.</div>
+    <div class="calc-hint" id="b-ref-note">구분 기준: BMI는 대한비만학회, 허리-신장비는 영국 NICE예요. 성인용 참고치이고 진단이 아니에요. 근육이 많거나 만 65세 이상이면 BMI가 잘 맞지 않을 수 있어요.</div>
     <div class="form-group"><label class="form-lbl" for="b-resting-hr">안정시 심박수 (bpm)</label><input class="form-input" type="number" id="b-resting-hr" placeholder="예: 58"></div>
     <div class="calc-hint">기상 직후 누운 채로 측정하면 가장 정확해요. 꾸준히 낮아지면 심폐체력이 좋아지고 있다는 신호예요.</div>
     <button class="btn-primary" onclick="plSaveBodyLog()">저장</button>
@@ -3160,28 +3160,52 @@ function plLatestWorkout(){
   return sorted[0];
 }
 
-// ── 운동 강도(평균 심박수 기준) ───────────────────────────────────────────
-// 설정에 나이가 있으면 '추정 최대심박수(220-나이)'에 대한 평균 심박수의 비율로 정해요.
-// 구분은 미국스포츠의학회(ACSM) 10판의 %최대심박수 기준을 따랐어요: 64% 미만 낮음 · 64~76% 보통 · 77% 이상 높음.
+// ── 운동 강도(추정) ─────────────────────────────────────────────────────
+// 정확히 잰 값이 아니라 '추정'이에요. 아래 순서로 짐작하고, 둘 다 없으면 짐작하지 않고 '모름(회색)'으로 둬요.
+//  1) 심박수: 설정의 나이로 최대심박수를 220−나이로 짐작하고, 평균 심박수가 그 몇 %인지로 가려요.
+//     미국스포츠의학회(ACSM) 10판의 %최대심박수 기준: 64% 미만 낮음 · 64~76% 보통 · 77% 이상 높음.
+//  2) 체감 강도(0~10): 심박수나 나이가 없는 기록에만 써요(스트라바도 심박수 또는 체감 강도로 운동 강도를 재요).
+//     미국 CDC 기준: 5~6이면 보통(중강도), 7부터 높음(고강도). 4 이하는 낮음.
 // 기준이 고정이라 기록이 늘어도 지난 기록의 색이 바뀌지 않고, 운동 종류(후프·자전거…)와 상관없이 같은 잣대예요.
-// 나이나 심박수가 없으면 강도를 짐작하지 않고 '모름(회색)'으로 둬요.
-// (예전에는 '내 기록 중 가장 낮은~높은 값을 3등분'해서, 기록이 2개뿐이면 무조건 낮음/높음이 되고 새 기록이 생기면 지난 색이 바뀌었어요.)
 const PL_INT_MID = 0.64, PL_INT_HIGH = 0.77;
+const PL_RPE_MID = 5, PL_RPE_HIGH = 7;
 function plHrMaxEst(){
   const a = PL_SETTINGS.age;
   return (plHasNum(a) && a>=5 && a<=120) ? 220-a : null;
 }
-// 돌려주는 값: { key:'low'|'mid'|'high'|'none', label:'강도 낮음'…(모르면 ''), color:'var(--int-…)', pct:최대심박수 대비 비율(모르면 null) }
+// 돌려주는 값: { key:'low'|'mid'|'high'|'none', label:'강도 낮음'…(모르면 ''), color:'var(--int-…)',
+//               src:'hr'(심박수)|'rpe'(체감 강도)|null, pct:최대심박수 대비 비율(심박수 기준일 때만), rpe:체감 강도(체감 강도 기준일 때만) }
 function plIntensityInfo(w){
+  const pack = function(key, src, pct, rpe){
+    return { key:key, label:({ low:'강도 낮음', mid:'강도 보통', high:'강도 높음' })[key], color:'var(--int-'+key+')', src:src, pct:pct, rpe:rpe };
+  };
+  if(!w) return { key:'none', label:'', color:'var(--int-none)', src:null, pct:null, rpe:null };
   const mx = plHrMaxEst();
-  if(!w || !plHasNum(w.avgHr) || !(w.avgHr>0) || !mx) return { key:'none', label:'', color:'var(--int-none)', pct:null };
-  const pct = w.avgHr/mx;
-  if(pct >= PL_INT_HIGH) return { key:'high', label:'강도 높음', color:'var(--int-high)', pct:pct };
-  if(pct >= PL_INT_MID) return { key:'mid', label:'강도 보통', color:'var(--int-mid)', pct:pct };
-  return { key:'low', label:'강도 낮음', color:'var(--int-low)', pct:pct };
+  if(plHasNum(w.avgHr) && w.avgHr>0 && mx){
+    const pct = w.avgHr/mx;
+    return pack(pct>=PL_INT_HIGH ? 'high' : (pct>=PL_INT_MID ? 'mid' : 'low'), 'hr', pct, null);
+  }
+  if(plHasNum(w.rpe) && w.rpe>0){
+    return pack(w.rpe>=PL_RPE_HIGH ? 'high' : (w.rpe>=PL_RPE_MID ? 'mid' : 'low'), 'rpe', null, w.rpe);
+  }
+  return { key:'none', label:'', color:'var(--int-none)', src:null, pct:null, rpe:null };
 }
 
 function plIntensityLabel(w){ return plIntensityInfo(w).label; }
+
+// 기록 상세 화면의 안내 글: 강도가 '추정'이고 무엇을 근거로 했는지 말해 줘요.
+function plIntensityHintHTML(w){
+  const info = plIntensityInfo(w);
+  const wrap = function(t){ return '<div class="calc-hint" id="pl-int-hint" style="text-align:center;margin-bottom:12px;">'+t+'</div>'; };
+  if(info.src==='hr'){
+    return wrap('강도는 추정값이에요. 평균 심박수가 추정 최대심박수(220−나이='+plHrMaxEst()+')의 '+Math.round(info.pct*100)+'%라서 ‘'+info.label.replace('강도 ','')+'’으로 봤어요. 실제 최대심박수는 사람마다 달라요.');
+  }
+  if(info.src==='rpe'){
+    return wrap('강도는 추정값이에요. 체감 강도 '+info.rpe+'점(0~10)을 기준으로 ‘'+info.label.replace('강도 ','')+'’으로 봤어요.'+(w.avgHr ? ' 설정에서 나이를 입력하면 심박수로 계산해요.' : ' 심박수와 나이를 적으면 심박수로 계산해요.'));
+  }
+  if(w.avgHr && !plHrMaxEst()) return wrap('설정에서 나이를 입력하면 운동 강도(낮음·보통·높음)를 추정해 드려요.');
+  return '';
+}
 
 function plRenderHero(){
   const wrap = document.getElementById('today-hero-wrap');
@@ -3294,8 +3318,9 @@ function plRenderCards(){
 
   let deltaHtml;
   if(delta !== null && delta !== 0){
-    const cls = delta < 0 ? 'up' : 'down';
-    deltaHtml = '<div class="trend-card-delta '+cls+'">'+(delta<0?'▼':'▲')+Math.abs(delta)+' bpm</div>';
+    // 심박수 변화는 좋고 나쁨을 뜻하지 않아서(운동을 더 세게 했을 수도 있어요) 중립(회색)이고, 화면 읽기에는 말로 풀어서 읽혀요.
+    deltaHtml = '<div class="trend-card-delta neutral"><span aria-hidden="true">그 전보다 '+(delta<0?'▼':'▲')+Math.abs(delta)+' bpm</span>'+
+      '<span class="sr-only">그 전 3회보다 평균 심박수가 '+Math.abs(delta)+' bpm '+(delta<0 ? '낮아요' : '높아요')+'</span></div>';
   } else if(delta === 0){
     deltaHtml = '<div class="trend-card-delta neutral">변화 없음</div>';
   } else {
@@ -3852,6 +3877,29 @@ function plCalcWhtr(waistCm){
   return waistCm / PL_SETTINGS.heightCm;
 }
 
+// BMI 구분: 대한비만학회(아시아·태평양 기준) — 18.5 미만 저체중 · 18.5~22.9 정상 · 23~24.9 비만 전단계(과체중) · 25 이상 비만.
+// 근육이 많은 사람, 65세 이상 등에서는 맞지 않을 수 있어서(영국 NICE) 화면 곳곳에 '참고용' 문구를 함께 둬요.
+function plBmiInfo(bmi){
+  if(!(bmi>0)) return null;
+  if(bmi >= 25) return { cls:'high', txt:'비만', say:'비만 구간' };
+  if(bmi >= 23) return { cls:'warn', txt:'과체중', say:'과체중(비만 전단계) 구간' };
+  if(bmi < 18.5) return { cls:'warn', txt:'저체중', say:'저체중 구간' };
+  return { cls:'normal', txt:'정상', say:'정상 구간' };
+}
+// 허리-신장비 구분: 영국 NICE(NG246) — 0.4~0.49 건강, 0.5~0.59 건강 위험이 늘어나는 구간, 0.6 이상 더 늘어나는 구간.
+// 권고는 '허리둘레를 키의 절반(0.5) 아래로'예요. 0.5 미만은 따로 표시하지 않아요(0.4 미만은 NICE가 구간을 나누지 않았어요).
+function plWhtrInfo(whtr){
+  if(!(whtr>0)) return null;
+  if(whtr >= 0.6) return { cls:'high', txt:'더 주의', say:'0.6 이상: 더 주의가 필요한 구간' };
+  if(whtr >= 0.5) return { cls:'warn', txt:'주의', say:'0.5 이상: 주의 구간' };
+  return null;
+}
+function plWhtrNote(whtr){
+  const head = '허리-신장비 '+whtr.toFixed(2);
+  const wi = plWhtrInfo(whtr);
+  return head+' · '+(wi ? wi.say : '0.5 미만: 허리둘레가 키의 절반 아래예요');
+}
+
 // ── 몸 기록 (몸무게·허리둘레·안정시 심박수 — 하나만 적어도 저장) ───────────────
 function plEmptyCard(msg){ return '<div class="empty-card">'+msg+'</div>'; }
 // 그래프 아래: 왼쪽·오른쪽 끝 날짜 + (있으면) 설명 한 줄
@@ -3883,10 +3931,23 @@ function plSignedText(diff, digits, unit){
   if(a < Math.pow(10,-digits)/2) return '변화 없음';
   return (diff<0?'▼':'▲')+a.toFixed(digits)+unit;
 }
-function plDeltaSpan(diff, digits){
+// 몸 기록의 ▲▼(바로 앞 기록과의 차이). 기본은 중립(회색)이에요: 몸무게는 하루 사이에도 오르내리고, 올랐다고 나쁜 것도 아니니까요.
+// 설정에서 고른 '몸무게 목표' 쪽으로 움직였을 때만 초록이에요(스트라바에서도 '지난주보다 모자란 걸 보여 줘서 기분이 나쁘다'는 의견이 있었어요).
+// 빨강은 쓰지 않고, 안정시 심박수는 좋고 나쁨을 가리지 않아요. 화면 읽기에는 기호 대신 말로 풀어서 읽혀요.
+function plBodyGoalGood(key, diff){
+  const g = PL_SETTINGS.bodyGoal;
+  if(!(Math.abs(diff)>0)) return false;
+  if(key==='weight') return (g==='lose' && diff<0) || (g==='gain' && diff>0);
+  if(key==='waist') return g==='lose' && diff<0;
+  return false;
+}
+function plDeltaSpan(diff, digits, key){
   if(diff==null || Math.abs(diff) < Math.pow(10,-digits)/2) return '';
-  const cls = diff<0 ? 'down' : 'up';
-  return ' <span class="h-row-delta '+cls+'">'+(diff<0?'▼':'▲')+Math.abs(diff).toFixed(digits)+'</span>';
+  const good = plBodyGoalGood(key, diff);
+  const a = Math.abs(diff).toFixed(digits);
+  const us = ({ weight:'킬로그램', waist:'센티미터', restingHr:' bpm' })[key] || '';
+  const spoken = '바로 앞 기록보다 '+a+us+' '+(diff<0 ? '줄었어요' : '늘었어요')+(good ? '. 목표 방향이에요' : '');
+  return ' <span class="h-row-delta '+(good ? 'good' : 'neutral')+'"><span aria-hidden="true">'+(diff<0?'▼':'▲')+a+'</span><span class="sr-only">'+spoken+'</span></span>';
 }
 
 // '처음 70.0 → 지금 68.5kg (▼1.5kg) · 30일 ▼1.2kg · 90일 ▼3.0kg'
@@ -3900,8 +3961,9 @@ function plBodyChangeText(series, key, unit, digits){
     return a < Math.pow(10,-digits)/2 ? '변화가 없어요' : a.toFixed(digits)+us+' '+(diff<0 ? '줄었어요' : '늘었어요');
   };
   const part = function(vis, spoken){ return '<span class="nb"><span aria-hidden="true">'+vis+'</span><span class="sr-only">'+spoken+'</span></span>'; };
-  const parts = [part('처음 '+first[key].toFixed(digits)+' → 지금 '+last[key].toFixed(digits)+unit+' ('+plSignedText(last[key]-first[key], digits, unit)+')',
-    '처음 '+first[key].toFixed(digits)+'에서 지금 '+last[key].toFixed(digits)+us+'. 처음보다 '+say(last[key]-first[key])+'.')];
+  // 맨 앞 덩어리는 길어서, 가장 좁은 화면(320px)에 가장 큰 글자에서는 한 덩어리로 묶으면 화면 밖으로 넘쳐요 → '처음 → 지금'과 '(변화량)' 두 덩어리로 나눠요.
+  const parts = ['<span><span aria-hidden="true"><span class="nb">처음 '+first[key].toFixed(digits)+' → 지금 '+last[key].toFixed(digits)+unit+'</span> <span class="nb">('+plSignedText(last[key]-first[key], digits, unit)+')</span></span>'+
+    '<span class="sr-only">처음 '+first[key].toFixed(digits)+'에서 지금 '+last[key].toFixed(digits)+us+'. 처음보다 '+say(last[key]-first[key])+'.</span></span>'];
   const c30 = plBodyChange(series, key, 30, 7);
   if(c30) parts.push(part('30일 '+plSignedText(c30.diff, digits, unit), '30일 전과 비교하면 '+say(c30.diff)+'.'));
   const c90 = plBodyChange(series, key, 90, 14);
@@ -3924,7 +3986,7 @@ function plBodyCol(label, series, key, unit, digits){
   if(c90) chg.push('<span class="nb">90일 '+plSignedText(c90.diff, digits, unit)+'</span>');
   const chgText = chg.length ? chg.join(' · ') : (series.length>1 ? '30일 전 기록이 아직 없어요' : '다음 기록부터 변화를 보여드려요');
   return '<div><div class="body-col-lbl">'+label+'</div>'+
-    '<div class="body-mini-val">'+last[key].toFixed(digits)+'<span class="trend-card-unit"> '+unit+'</span>'+(prev ? plDeltaSpan(last[key]-prev[key], digits) : '')+'</div>'+
+    '<div class="body-mini-val">'+last[key].toFixed(digits)+'<span class="trend-card-unit"> '+unit+'</span>'+(prev ? plDeltaSpan(last[key]-prev[key], digits, key) : '')+'</div>'+
     '<div class="body-col-chg">'+chgText+'<br>'+plDateKo(last.date,{noWd:true})+' 기록</div></div>';
 }
 
@@ -3952,22 +4014,20 @@ function plRenderBodyCard(){
   if(ws.length){
     const bmi = plCalcBmi(ws[ws.length-1].weight);
     if(bmi != null){
-      let cls = 'normal', txt = '정상';
-      if(bmi >= 25){ cls='high'; txt='비만'; }
-      else if(bmi >= 23){ cls='warn'; txt='과체중'; }
-      else if(bmi < 18.5){ cls='warn'; txt='저체중'; }
-      sub.push('BMI '+bmi.toFixed(1)+' <span class="bmi-pill '+cls+'">'+txt+'</span>');
+      const bi = plBmiInfo(bmi);
+      sub.push('BMI '+bmi.toFixed(1)+' <span class="bmi-pill '+bi.cls+'">'+bi.txt+'</span>');
     }
   }
   if(cs.length){
     const whtr = plCalcWhtr(cs[cs.length-1].waist);
     if(whtr != null){
-      sub.push('허리-신장비 '+whtr.toFixed(2)+(whtr>=0.58?' <span class="bmi-pill high">위험참고</span>':whtr>=0.5?' <span class="bmi-pill warn">주의참고</span>':''));
+      const wi = plWhtrInfo(whtr);
+      sub.push('허리-신장비 '+whtr.toFixed(2)+(wi ? ' <span class="bmi-pill '+wi.cls+'">'+wi.txt+'</span>' : ''));
     }
   }
   if(rs.length){
     const last = rs[rs.length-1], prev = rs.length>1 ? rs[rs.length-2] : null;
-    sub.push('안정시 심박 '+Math.round(last.restingHr)+'bpm'+(prev ? plDeltaSpan(last.restingHr-prev.restingHr, 0) : ''));
+    sub.push('안정시 심박 '+Math.round(last.restingHr)+'bpm'+(prev ? plDeltaSpan(last.restingHr-prev.restingHr, 0, 'restingHr') : ''));
   }
   if(!PL_SETTINGS.heightCm && (ws.length || cs.length)) sub.push('설정에서 키를 입력하면 BMI·허리-신장비도 보여드려요');
 
@@ -4035,7 +4095,8 @@ function plUpdateBmiPreview(){
   const disp = document.getElementById('b-bmi-display');
   const w = parseFloat(document.getElementById('b-weight').value);
   const bmi = plCalcBmi(w);
-  disp.textContent = bmi ? 'BMI ' + bmi.toFixed(1) : (PL_SETTINGS.heightCm ? '몸무게를 입력하면 BMI가 계산돼요.' : '키를 설정에 입력하면 BMI가 자동 계산돼요.');
+  const bi = bmi ? plBmiInfo(bmi) : null;
+  disp.textContent = bmi ? 'BMI ' + bmi.toFixed(1) + ' · ' + bi.say : (PL_SETTINGS.heightCm ? '몸무게를 입력하면 BMI가 계산돼요.' : '키를 설정에 입력하면 BMI가 자동 계산돼요.');
   disp.classList.toggle('ok', !!bmi);
 }
 
@@ -4043,7 +4104,7 @@ function plUpdateWhtrPreview(){
   const disp = document.getElementById('b-whtr-display');
   const waist = parseFloat(document.getElementById('b-waist').value);
   const whtr = plCalcWhtr(waist);
-  disp.textContent = whtr ? '허리-신장비 ' + whtr.toFixed(2) + (whtr>=0.58?' · 복부비만 위험 참고치 이상':whtr>=0.5?' · 주의 참고치':' · 정상 범위') : (PL_SETTINGS.heightCm ? '허리둘레를 입력하면 허리-신장비가 계산돼요.' : '키를 설정에 입력하면 허리-신장비가 계산돼요.');
+  disp.textContent = whtr ? plWhtrNote(whtr) : (PL_SETTINGS.heightCm ? '허리둘레를 입력하면 허리-신장비가 계산돼요.' : '키를 설정에 입력하면 허리-신장비가 계산돼요.');
   disp.classList.toggle('ok', !!whtr);
 }
 
@@ -4902,7 +4963,7 @@ function plRenderHistory(){
     const csBar = (cs.low+cs.mid+cs.high) ? ('<div class="int-bar" aria-hidden="true">'+
       csSeg(cs.low,'var(--int-low)')+csSeg(cs.mid,'var(--int-mid)')+csSeg(cs.high,'var(--int-high)')+csSeg(cs.none,'var(--int-none)')+
       '</div>'+
-      '<div class="int-legend"><b>강도</b>'+
+      '<div class="int-legend"><b>강도(추정)</b>'+
         csLeg(cs.low,'var(--int-low)','낮음')+csLeg(cs.mid,'var(--int-mid)','보통')+csLeg(cs.high,'var(--int-high)','높음')+csLeg(cs.none,'var(--int-none)','모름')+
       '</div>') : '';
 
@@ -4960,7 +5021,8 @@ function plRenderHistory(){
       if(w.distance!=null) side.push(w.distance.toFixed(1)+'km');
       if(w.hoopKg!=null) side.push('🌀 '+w.hoopKg+'kg');
       const say = [plDateSpeak(w.date), w.type+' '+w.duration.toFixed(0)+'분'];
-      if(w.avgHr!=null) say.push('평균 심박수 '+Math.round(w.avgHr)+(info.label ? ', '+info.label : ''));
+      if(w.avgHr!=null) say.push('평균 심박수 '+Math.round(w.avgHr));
+      if(info.label) say.push(info.label+', '+(info.src==='rpe' ? '체감 강도 기준 추정' : '추정'));
       if(deltaSay) say.push(deltaSay);
       if(w.distance!=null) say.push(w.distance.toFixed(1)+'킬로미터');
       if(w.hoopKg!=null) say.push('후프 '+w.hoopKg+'킬로그램');
@@ -5139,7 +5201,7 @@ function plOpenDetail(id){
   box.innerHTML =
     '<div class="detail-ring-wrap">'+ring+'<div class="detail-ring-center">'+center+'</div></div>'+
     '<div style="text-align:center;font-variant-numeric:tabular-nums;font-size:var(--fs-1);color:var(--text-dim);margin-bottom:14px;">'+plEsc(plDateKo(w.date))+' · '+plEsc(w.type)+(w.startTime&&w.endTime?' · '+w.startTime.slice(0,5)+' ~ '+w.endTime.slice(0,5):'')+(plIntensityLabel(w)?' · '+plIntensityLabel(w):'')+(w.hadWarmup?' · 🧘 워밍업/쿨다운':'')+'</div>'+
-    (w.avgHr && !plHrMaxEst() ? '<div class="calc-hint" style="text-align:center;margin-bottom:12px;">설정에서 나이를 입력하면 운동 강도(낮음·보통·높음)를 알려 드려요.</div>' : '')+
+    plIntensityHintHTML(w)+
     (w.quick ? '<div class="calc-hint" style="text-align:center;margin-bottom:12px;">시간만 기록한 간편 기록이에요. 시작·종료 시간이나 심박수를 알게 되면 아래 ‘수정하기’에서 보완할 수 있어요.</div>' : '')+
     '<div class="detail-grid">'+
     '<div class="detail-cell"><div class="detail-cell-lbl">최고 심박수</div><div class="detail-cell-val">'+(w.maxHr?Math.round(w.maxHr):'-')+'</div>'+
@@ -5343,6 +5405,7 @@ function plRenderStats(){
   // 몸 변화(몸무게·허리둘레·안정시 심박수) → 운동 기록(요일·달력) → 이번 달·지난달 비교 → 근력 → 코치 → 그래프 더 보기
   const bodyShown = [plRenderWeightTrendChart(), plRenderWaistTrendChart(), plRenderRhrTrendChart()].some(Boolean);
   document.getElementById('pl-stats-body-title').innerHTML = bodyShown ? '<div class="sec-label" role="heading" aria-level="2">몸 변화</div>' : '';
+  plRenderBodyExerciseChart();
 
   const chartArea = document.getElementById('pl-stats-chart-area');
   chartArea.innerHTML = month
@@ -5598,6 +5661,8 @@ function plRenderCoachFeedback(){
   if(wc) bodyParts.push('몸무게는 '+plChangeWords(wc.diff, 1, 'kg'));
   if(cc) bodyParts.push('허리둘레는 '+plChangeWords(cc.diff, 1, 'cm'));
   if(bodyParts.length) lines.push(['📏','30일 전과 비교하면 '+bodyParts.join('. ')+'.']);
+  const goalNote = plGoalNote();
+  if(goalNote) lines.push(['🎯', goalNote]);
 
   wrap.innerHTML = '<div class="hero" style="display:block;">'+
     lines.map(function(l){ return '<div class="coach-msg coach-line"><span aria-hidden="true">'+l[0]+'</span> '+l[1]+'</div>'; }).join('')+
@@ -5797,6 +5862,73 @@ function plRollingAvgByDate(series, key, days){
   });
 }
 
+// 몸무게 목표(설정)에 비춘 한 줄. 하루 값 대신 '7일 평균'으로 30일 전과 비교해요(몸무게는 하루 사이에도 오르내리니까요).
+// 목표 방향이면 알려 주고, 반대 방향이어도 탓하지 않고 '몇 주의 흐름으로 보세요'라고만 말해요. 변화가 작으면(0.3kg 미만) 아무 말도 하지 않아요.
+function plGoalNote(){
+  const g = PL_SETTINGS.bodyGoal;
+  if(g!=='lose' && g!=='keep' && g!=='gain') return '';
+  const ws = plBodySeries('weight');
+  if(ws.length<4) return '';
+  const avg = plRollingAvgByDate(ws, 'weight', 7);
+  const last = ws.length-1;
+  const target = plFromISO(ws[last].date); target.setDate(target.getDate()-30);
+  let j = -1, gap = 1e9;
+  for(let i=0;i<last;i++){
+    const d = Math.abs((plFromISO(ws[i].date)-target)/86400000);
+    if(d<=7 && d<gap){ j = i; gap = d; }
+  }
+  if(j<0) return '';
+  const diff = avg[last]-avg[j], a = Math.abs(diff);
+  const name = ({ lose:'몸무게 줄이기', keep:'몸무게 유지', gain:'몸무게 늘리기' })[g];
+  const amount = a.toFixed(1)+'kg '+(diff<0 ? '낮아요' : '높아요');
+  if(g==='keep') return a<1 ? '목표('+name+')대로, 7일 평균 몸무게가 30일 전과 비슷해요.' : '';
+  if(a<0.3) return '';
+  if((g==='lose' && diff<0) || (g==='gain' && diff>0)) return '목표('+name+') 쪽으로 가고 있어요. 7일 평균 몸무게가 30일 전보다 '+amount+'.';
+  return '7일 평균 몸무게가 30일 전보다 '+amount+'. 몸무게는 하루 사이에도 오르내려서, 며칠 값보다 몇 주의 흐름으로 보는 게 좋아요.';
+}
+
+// ── 운동과 몸의 변화(최근 12주) ──────────────────────────────────────────────
+// 같은 12주를 위아래로 나란히 보여 줘요. 위는 주간 운동 시간(분), 아래는 주간 평균 몸무게(kg). 단위가 달라서 그래프는 둘로 나누고 가로 칸만 맞춰요.
+// 한 주는 '오늘까지 7일' 단위예요(최근 8주 변화 그래프와 같은 규칙). 함께 움직인 것처럼 보여도 운동 때문이라고 단정할 수는 없어서 그렇게 말하지 않아요.
+// 몸무게 기록이 있는 주가 3주 미만이거나 운동한 주가 2주 미만이면 칸 전체를 숨겨요.
+const PL_LINK_WEEKS = 12;
+function plRenderBodyExerciseChart(){
+  const wrap = document.getElementById('pl-body-exercise-chart');
+  if(!wrap) return false;
+  wrap.innerHTML = '';
+  const ws = plBodySeries('weight');
+  if(ws.length<3) return false;
+  const data = [];
+  for(let i=PL_LINK_WEEKS-1;i>=0;i--){
+    const end = plDaysAgo(i*7);
+    const start = new Date(end); start.setDate(end.getDate()-6);
+    const s1 = plToISO(start), e1 = plToISO(end);
+    const mins = PL_WORKOUTS.filter(function(w){ return w.date>=s1 && w.date<=e1; }).reduce(function(a,w){ return a+w.duration; },0);
+    const wts = ws.filter(function(b){ return b.date>=s1 && b.date<=e1; }).map(function(b){ return b.weight; });
+    data.push({ min:mins, wt:wts.length ? plAvg(wts) : null,
+      label:(start.getMonth()+1)+'/'+start.getDate(), say:(start.getMonth()+1)+'월 '+start.getDate()+'일에 시작한 주' });
+  }
+  if(data.filter(function(d){ return d.wt!=null; }).length<3 || data.filter(function(d){ return d.min>0; }).length<2) return false;
+  const n = data.length;
+  const xlabels = data.map(function(d){ return d.label; });
+  const mins = data.map(function(d){ return d.min; });
+  const wts = data.map(function(d){ return d.wt; });
+  const wNums = wts.filter(function(v){ return v!=null; });
+  const mr = plNiceRange(0, Math.max.apply(null, mins.concat([1])));
+  const wr = plNiceRange(Math.min.apply(null, wNums), Math.max.apply(null, wNums), 3);
+  const wtDots = wNums.length<4;
+  wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">운동과 몸의 변화</div>'+
+    '<div class="chart-card"><div class="chart-lbl">주간 운동 시간 (분)</div>'+
+    plChartHTML({ id:'lnm', n:n, slots:true, lo:0, hi:mr.hi, bars:{ vals:mins, color:'var(--blue)' },
+      aria:'최근 '+n+'주 주간 운동 시간. '+data.map(function(d){ return d.say+' '+Math.round(d.min)+'분'; }).join(', ')+'.' })+
+    '<div class="chart-lbl" style="margin-top:18px;">주간 평균 몸무게 (kg)</div>'+
+    plChartHTML({ id:'lnw', n:n, slots:true, lo:wr.lo, hi:wr.hi, xlabels:xlabels,
+      aria:'최근 '+n+'주 주간 평균 몸무게. '+data.filter(function(d){ return d.wt!=null; }).map(function(d){ return d.say+' '+d.wt.toFixed(1)+'킬로그램'; }).join(', ')+'. 기록이 없는 주는 건너뛰었어요. 세로 범위 '+plAxisNum(wr.lo)+'에서 '+plAxisNum(wr.hi)+'.',
+      lines:[{ vals:wts, color:'var(--blue)', w:2.5, dotR:wtDots ? 4 : 3, tag:function(v){ return v.toFixed(1); } }] })+
+    '<div class="ch-foot"><div class="chart-note">위·아래 그래프는 같은 '+n+'주예요. 아래 날짜는 그 주가 시작한 날이에요. 몸무게는 식사·수면·물 등으로도 오르내려서, 운동 때문에 달라졌다고 단정할 수는 없어요.</div></div></div>';
+  return true;
+}
+
 // 몸무게: 거의 매일 잰 기록(14개 이상)은 '그날 값 = 옅은 점'과 '7일 평균 = 굵은 선'으로 그려요(들쭉날쭉한 하루 값 대신 흐름이 보이게).
 // 이때 숫자는 그래프 안이 아니라 아래 범례에 적어서 끝 숫자가 서로 겹치지 않아요.
 function plRenderWeightTrendChart(){
@@ -5864,7 +5996,7 @@ function plRenderWaistTrendChart(){
       aria:'허리둘레 추이. '+plDateKo(first.date,{noWd:true})+' '+first.waist.toFixed(1)+'센티미터에서 '+plDateKo(last.date,{noWd:true})+' '+last.waist.toFixed(1)+'센티미터. 가장 낮은 값 '+lo0.toFixed(1)+', 가장 높은 값 '+hi0.toFixed(1)+'. 세로 범위 '+plAxisNum(rg.lo)+'에서 '+plAxisNum(rg.hi)+'.',
       lines:[{ vals:vals, color:'var(--purple)', area:true, tag:function(v){ return v.toFixed(1); } }] })+
     plChartFoot(first.date, last.date, '단위: cm')+
-    '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, 'waist', 'cm', 1)+(whtr!=null ? '<br>허리-신장비 '+whtr.toFixed(2)+' (0.5 미만이 참고 기준이에요)' : '')+'</div></div>';
+    '<div class="body-sub" style="margin-top:10px;">'+plBodyChangeText(all, 'waist', 'cm', 1)+(whtr!=null ? '<br>'+plWhtrNote(whtr)+' (영국 NICE 기준, 참고용)' : '')+'</div></div>';
   return true;
 }
 

@@ -1508,6 +1508,270 @@ def t_privacy_policy_layout(env):
     no_errors(page)
 
 
+
+# ══════════════════════════════════════════════════════════════════
+# 3. 통계·디자인 개선(3차): 몸 목표 기준 색 · 운동 강도 '추정' · BMI/허리-신장비 출처 · 운동과 몸의 변화 그래프
+# ══════════════════════════════════════════════════════════════════
+def body_pair(prev, last, today=None):
+    """바로 앞 기록과 마지막 기록 두 개. prev·last 는 (몸무게, 허리, 안정시 심박수)."""
+    t = today or today_kst()
+    out = []
+    for i, (d, v) in enumerate(((t - datetime.timedelta(days=3), prev), (t, last))):
+        out.append({'id': 'bp%d' % i, 'date': iso(d), 'weight': v[0], 'waist': v[1], 'restingHr': v[2]})
+    return out
+
+
+def body_deltas(page):
+    return page.evaluate("""()=>{
+      const q=(sel)=>{const e=document.querySelector(sel);return e?Array.from(e.querySelectorAll('.h-row-delta')).map(x=>({cls:x.className,
+        say:(x.querySelector('.sr-only')||{}).textContent||'',vis:(x.querySelector('[aria-hidden]')||{}).textContent||''})):[]};
+      return {w:q('#pl-body-wrap .body-cols > div:nth-child(1)'), c:q('#pl-body-wrap .body-cols > div:nth-child(2)'), h:q('#pl-body-wrap .body-sub')};
+    }""")
+
+
+@test('몸 기록 ▲▼: 기본은 회색이고, 설정한 몸무게 목표 쪽으로 움직였을 때만 초록이며 빨강은 쓰지 않습니다')
+def t_delta_goal_colors(env):
+    # (몸무게는 늘고 허리는 줄고 안정시 심박수는 내려간 경우)
+    docs = {}
+    for goal, w_cls, c_cls in ((None, 'neutral', 'neutral'), ('keep', 'neutral', 'neutral'), ('lose', 'neutral', 'good'), ('gain', 'good', 'neutral')):
+        st = dict(DEFAULT_SETTINGS)
+        if goal:
+            st['bodyGoal'] = goal
+        db = {'logs/' + UID: make_doc(make_records(20), body_pair((70.0, 80.0, 60), (70.4, 79.5, 58)), st)}
+        page = env.new_page(db=db)
+        d = body_deltas(page)
+        eq(len(d['w']), 1, f'목표 {goal}: 몸무게 변화 표시 개수')
+        eq(len(d['c']), 1, f'목표 {goal}: 허리 변화 표시 개수')
+        eq(len(d['h']), 1, f'목표 {goal}: 안정시 심박수 변화 표시 개수')
+        check(w_cls in d['w'][0]['cls'].split(), f'목표 {goal}: 몸무게 늘어남이 {w_cls}이어야 합니다: {d["w"][0]["cls"]}')
+        check(c_cls in d['c'][0]['cls'].split(), f'목표 {goal}: 허리 줄어듦이 {c_cls}이어야 합니다: {d["c"][0]["cls"]}')
+        check('neutral' in d['h'][0]['cls'].split(), f'목표 {goal}: 안정시 심박수 변화는 언제나 중립이어야 합니다')
+        for k in ('w', 'c', 'h'):
+            check('up' not in d[k][0]['cls'].split() and 'down' not in d[k][0]['cls'].split(), f'목표 {goal}: 빨강(up/down) 클래스가 남아 있습니다')
+        # 화면 읽기: 기호 대신 말로
+        check(d['w'][0]['say'].startswith('바로 앞 기록보다 0.4킬로그램 늘었어요'), '몸무게 읽기 문장: ' + d['w'][0]['say'])
+        check(d['c'][0]['say'].startswith('바로 앞 기록보다 0.5센티미터 줄었어요'), '허리 읽기 문장: ' + d['c'][0]['say'])
+        check('목표 방향이에요' in (d['w'][0]['say'] if w_cls == 'good' else d['c'][0]['say']) if 'good' in (w_cls, c_cls) else True, '목표 방향 안내가 읽혀야 합니다')
+        check(d['h'][0]['say'].startswith('바로 앞 기록보다 2 bpm 줄었어요'), '심박수 읽기 문장: ' + d['h'][0]['say'])
+        # 몸무게가 줄고 허리가 늘어난 반대 경우도 한 번 더(목표 lose: 몸무게 줄면 good, 허리 늘면 neutral)
+        if goal == 'lose':
+            page.evaluate("""()=>{ PL_BODYLOGS.length=0;
+              PL_BODYLOGS.push({id:'x1',date:plToISO(plDaysAgo(3)),weight:70.4,waist:79.5,restingHr:58},{id:'x2',date:plToday(),weight:70.0,waist:80.0,restingHr:60});
+              plRenderBodyCard(); }""")
+            d2 = body_deltas(page)
+            check('good' in d2['w'][0]['cls'].split(), '줄이기 목표에서 몸무게가 줄면 초록이어야 합니다')
+            check('neutral' in d2['c'][0]['cls'].split(), '허리가 늘면 회색이어야 합니다')
+        no_errors(page)
+    # 오늘 화면의 '최근 3회 평균 심박' 변화도 중립(회색)이고 말로 읽힙니다
+    page = env.new_page(db=standard_db(40))
+    info = page.evaluate("""()=>Array.from(document.querySelectorAll('.trend-card-delta')).map(e=>({cls:e.className,html:e.innerHTML}))""")
+    check(info, '트렌드 카드가 없습니다')
+    for it in info:
+        cl = it['cls'].split()
+        check('up' not in cl and 'down' not in cl, '트렌드 카드 변화에 빨강/초록 판단 클래스가 남아 있습니다: ' + it['cls'])
+    src = (ROOT / 'index.html').read_text(encoding='utf-8')
+    check('h-row-delta.up' not in src and 'h-row-delta.down' not in src and 'trend-card-delta.up' not in src, 'CSS에 빨강/초록 판단 규칙이 남아 있습니다')
+
+
+@test('운동 강도(추정): 심박수가 있으면 심박수로, 없으면 체감 강도로 짐작하고 근거와 "추정"을 알려 줍니다')
+def t_intensity_estimate(env):
+    page = env.new_page(db=standard_db(10))          # 나이 38 → 추정 최대심박수 182
+    info = lambda w: page.evaluate("(w)=>plIntensityInfo(w)", w)
+    for hr, key in ((100, 'low'), (116, 'low'), (117, 'mid'), (140, 'mid'), (141, 'high'), (170, 'high')):
+        r = info({'avgHr': hr})
+        eq((r['key'], r['src']), (key, 'hr'), f'평균 심박수 {hr}')
+    for rpe, key in ((1, 'low'), (4, 'low'), (5, 'mid'), (6, 'mid'), (7, 'high'), (10, 'high')):
+        r = info({'rpe': rpe})
+        eq((r['key'], r['src'], r['rpe']), (key, 'rpe', rpe), f'체감 강도 {rpe}')
+    eq(info({'rpe': 6})['label'], '강도 보통', '라벨')
+    eq(info({'rpe': 9, 'avgHr': 100})['key'], 'low', '둘 다 있으면 심박수가 우선입니다')
+    eq(info({'rpe': 9, 'avgHr': 100})['src'], 'hr', '심박수 우선')
+    for w in ({}, {'rpe': None}, {'rpe': 0}, {'avgHr': 0}, {'avgHr': None, 'rpe': None}):
+        eq(info(w)['key'], 'none', f'정보가 없으면 짐작하지 않습니다 {w}')
+        eq(info(w)['label'], '', '라벨 없음')
+    eq(page.evaluate("plIntensityInfo(null).key"), 'none', 'null')
+    # 나이가 없으면 심박수로는 계산하지 않고, 체감 강도가 있으면 그것으로
+    page.evaluate("PL_SETTINGS.age=null")
+    eq(info({'avgHr': 150})['key'], 'none', '나이 없음 + 심박수만')
+    r = info({'avgHr': 150, 'rpe': 7})
+    eq((r['key'], r['src']), ('high', 'rpe'), '나이 없음 + 체감 강도')
+    # 안내 글
+    page.evaluate("PL_SETTINGS.age=38")
+    h = page.evaluate("plIntensityHintHTML({avgHr:125})")
+    check('추정' in h and '220' in h and '182' in h and '69%' in h and '보통' in h, '심박수 기준 안내: ' + h)
+    h = page.evaluate("plIntensityHintHTML({rpe:6})")
+    check('추정' in h and '체감 강도 6점' in h and '보통' in h, '체감 강도 기준 안내: ' + h)
+    eq(page.evaluate("plIntensityHintHTML({})"), '', '정보 없음은 안내 없음')
+    page.evaluate("PL_SETTINGS.age=null")
+    check('나이를 입력' in page.evaluate("plIntensityHintHTML({avgHr:120})"), '나이 없을 때 안내')
+    no_errors(page)
+
+    # 지난 기록 화면: 체감 강도만 있는 기록도 색·글자·읽기 문장이 생기고, 월 요약 범례에 '추정'이 보입니다
+    recs = make_records(20)
+    only_rpe = [r for r in recs if r['type'] == '훌라후프' and r.get('quick')][:3]
+    for r, v in zip(only_rpe, (3, 6, 8)):
+        r['rpe'] = v
+    page = env.new_page(db={'logs/' + UID: make_doc(recs, make_body(20))})
+    page.evaluate("plGoTab('history')")
+    for r, key in zip(only_rpe, ('low', 'mid', 'high')):
+        row = page.evaluate("""(id)=>{ const el=Array.from(document.querySelectorAll('.h-row')).find(e=>(e.getAttribute('onclick')||'').includes(id));
+          return el ? {aria:el.getAttribute('aria-label'), tag:(el.querySelector('.h-row-tag[class*="int-"]')||{}).className||'',
+                       bar:(el.querySelector('.h-row-bar span')||{style:{}}).style.background} : null }""", r['id'])
+        check(row, f'기록 줄을 찾지 못했습니다 {r["id"]}')
+        check('int-' + key in row['tag'], f'체감 강도 {r["rpe"]} → int-{key} 태그가 있어야 합니다: {row["tag"]}')
+        check('체감 강도 기준 추정' in row['aria'], '읽기 문장에 근거가 있어야 합니다: ' + row['aria'])
+        check('--int-' + key in row['bar'], f'막대 색이 int-{key} 이어야 합니다: {row["bar"]}')
+    leg = page.evaluate("Array.from(document.querySelectorAll('.int-legend b')).map(e=>e.textContent)")
+    check(leg and all(t == '강도(추정)' for t in leg), f'월 요약 범례 제목: {leg}')
+    # 기록 상세: 안내 글
+    page.evaluate("(id)=>plOpenDetail(id)", only_rpe[1]['id'])
+    check('체감 강도 6점' in page.inner_text('#pl-int-hint'), '상세 화면 안내 글')
+    no_errors(page)
+    src = (ROOT / 'index.html').read_text(encoding='utf-8')
+    check('정확히 잰 값이 아니라 참고용이에요' in src, '설정 안내 글에 "추정/참고용" 설명이 있어야 합니다')
+
+
+@test('BMI·허리-신장비: 구간을 출처 있는 기준(대한비만학회·NICE)으로 나누고 근거와 주의 문구를 함께 보여 줍니다')
+def t_bmi_whtr_labels(env):
+    page = env.new_page(db=standard_db(10))
+    bmi = lambda v: page.evaluate("(v)=>plBmiInfo(v)", v)
+    for v, txt in ((18.4, '저체중'), (18.5, '정상'), (22.9, '정상'), (23.0, '과체중'), (24.9, '과체중'), (25.0, '비만'), (31.0, '비만')):
+        eq(bmi(v)['txt'], txt, f'BMI {v}')
+    eq(bmi(24.0)['say'], '과체중(비만 전단계) 구간', '과체중 읽기 문장')
+    eq(bmi(0), None, 'BMI 0')
+    wh = lambda v: page.evaluate("(v)=>plWhtrInfo(v)", v)
+    eq(wh(0.39), None, '0.39')
+    eq(wh(0.49), None, '0.49')
+    eq((wh(0.5)['txt'], wh(0.5)['cls']), ('주의', 'warn'), '0.50')
+    eq(wh(0.59)['txt'], '주의', '0.59')
+    eq((wh(0.6)['txt'], wh(0.6)['cls']), ('더 주의', 'high'), '0.60')
+    check('0.5 미만' in page.evaluate("plWhtrNote(0.46)") and '절반' in page.evaluate("plWhtrNote(0.46)"), '0.5 미만 문장')
+    check('0.6 이상' in page.evaluate("plWhtrNote(0.62)"), '0.6 이상 문장')
+    # 오늘 화면 카드: 키 172, 몸무게 72.0 → BMI 24.3 / 허리 90 → 0.52
+    st = dict(DEFAULT_SETTINGS)
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(10), [{'id': 'q1', 'date': iso(today_kst()), 'weight': 72.0, 'waist': 90.0}], st)})
+    txt = page.inner_text('#pl-body-wrap')
+    check('BMI 24.3' in txt and '과체중' in txt, '카드의 BMI 문구: ' + txt)
+    check('허리-신장비 0.52' in txt and '주의' in txt and '위험참고' not in txt, '카드의 허리-신장비 문구: ' + txt)
+    # 몸 기록 화면: 입력하면 바로 구간이 보이고, 출처 안내가 있습니다
+    page.evaluate("plOpenBodyLog()")
+    page.fill('#b-weight', '80')
+    page.fill('#b-waist', '104')
+    check('비만 구간' in page.inner_text('#b-bmi-display'), page.inner_text('#b-bmi-display'))
+    check('더 주의' in page.inner_text('#b-whtr-display') or '0.6 이상' in page.inner_text('#b-whtr-display'), page.inner_text('#b-whtr-display'))
+    note = page.inner_text('#b-ref-note')
+    for w in ('대한비만학회', 'NICE', '진단이 아니에요', '근육'):
+        check(w in note, f'기준 안내에 "{w}" 가 있어야 합니다: {note}')
+    # 예전의 근거 없는 말이 남아 있지 않아야 합니다
+    src = (ROOT / 'index.html').read_text(encoding='utf-8')
+    for bad in ('위험참고', '주의참고', '복부비만 위험', '정상 범위\''):
+        check(bad not in src, f'근거 없는 표현이 남아 있습니다: {bad}')
+    no_errors(page)
+
+
+@test('코치: 몸무게 목표에 비춰 7일 평균으로 한 줄 말하고, 반대 방향이어도 탓하지 않습니다')
+def t_goal_note(env):
+    t = today_kst()
+    def body(sign, flat=False):
+        return [{'id': 'g%d' % i, 'date': iso(t - datetime.timedelta(days=i)), 'weight': round(70.0 + (0 if flat else sign * i * 0.05), 2)} for i in range(0, 45)]
+    cases = [
+        ('lose', body(+1), '목표(몸무게 줄이기) 쪽으로 가고 있어요'),     # 오래된 날일수록 무거움 → 줄어드는 중
+        ('lose', body(-1), '며칠 값보다 몇 주의 흐름'),                  # 늘어나는 중: 탓하지 않고 흐름을 보라고만
+        ('gain', body(-1), '목표(몸무게 늘리기) 쪽으로 가고 있어요'),
+        ('keep', body(0, flat=True), '비슷해요'),
+        ('keep', body(+1), None),                                         # 유지 목표인데 크게 변함 → 아무 말 없음
+        (None, body(+1), None),                                           # 목표 없음 → 아무 말 없음
+    ]
+    for goal, rows, want in cases:
+        st = dict(DEFAULT_SETTINGS)
+        if goal:
+            st['bodyGoal'] = goal
+        page = env.new_page(db={'logs/' + UID: make_doc(make_records(30), rows, st)})
+        page.evaluate("plGoTab('stats')")
+        txt = page.inner_text('#pl-coach-feedback')
+        if want is None:
+            check('🎯' not in txt, f'{goal}: 목표 문장이 나오면 안 됩니다: {txt}')
+        else:
+            check('🎯' in txt and want in txt, f'{goal}: "{want}" 가 있어야 합니다: {txt}')
+            check('나쁘' not in txt and '실패' not in txt and '위험' not in txt, f'{goal}: 탓하는 말이 있으면 안 됩니다')
+        no_errors(page)
+    # 하루 값이 아니라 7일 평균을 씁니다: 어제 하루만 크게 튄 값은 목표 문장을 뒤집지 못합니다
+    rows = body(+1)
+    rows[1]['weight'] = 74.0
+    st = dict(DEFAULT_SETTINGS); st['bodyGoal'] = 'lose'
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(30), rows, st)})
+    page.evaluate("plGoTab('stats')")
+    txt = page.inner_text('#pl-coach-feedback')
+    check('🎯' in txt and '쪽으로 가고 있어요' in txt, '하루 튄 값에 흔들리지 않아야 합니다: ' + txt)
+
+
+def link_chart_info(page):
+    return page.evaluate("""()=>{ const w=document.getElementById('pl-body-exercise-chart');
+      return { html:w.innerHTML, text:w.innerText, charts:Array.from(w.querySelectorAll('.ch')).map(c=>c.getAttribute('aria-label')),
+               xs:Array.from(w.querySelectorAll('.ch-xs span')).length, title:(w.querySelector('.sec-label')||{}).textContent||'' } }""")
+
+
+@test('운동과 몸의 변화: 같은 12주를 위아래 두 그래프로 보여 주고, 기록이 모자라면 칸 전체를 숨깁니다')
+def t_linked_chart(env):
+    page = env.new_page(db=standard_db(80))
+    page.evaluate("plGoTab('stats')")
+    r = link_chart_info(page)
+    eq(r['title'], '운동과 몸의 변화', '제목')
+    eq(len(r['charts']), 2, '그래프 개수')
+    check('주간 운동 시간' in r['charts'][0] and '분' in r['charts'][0], r['charts'][0][:80])
+    check('주간 평균 몸무게' in r['charts'][1] and '킬로그램' in r['charts'][1] and '세로 범위' in r['charts'][1], r['charts'][1][:120])
+    check(r['xs'] == 12, '아래 그래프에만 날짜 12칸')
+    check('단정할 수는 없어요' in r['text'], '인과 단정 금지 문구')
+    # 한 단위씩: 위는 막대(분), 아래는 선(kg) — 두 그래프 모두 같은 칸 수
+    eq(page.evaluate("document.querySelectorAll('#pl-body-exercise-chart .ch svg rect').length>0"), True, '막대')
+    eq(page.evaluate("document.querySelectorAll('#pl-body-exercise-chart .ch svg polyline').length"), 1, '몸무게 선 하나')
+    no_errors(page)
+    # 몸무게 기록이 있는 주가 3주 미만 → 숨김
+    t = today_kst()
+    few = [{'id': 'f%d' % i, 'date': iso(t - datetime.timedelta(days=i)), 'weight': 70.0 + i * 0.1} for i in range(0, 10)]
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(80), few)})
+    page.evaluate("plGoTab('stats')")
+    eq(link_chart_info(page)['html'], '', '몸무게 기록이 2주뿐이면 숨김')
+    # 몸무게 기록이 아예 없음 → 숨김, 오류 없음
+    page = env.new_page(db={'logs/' + UID: make_doc(make_records(80), [])})
+    page.evaluate("plGoTab('stats')")
+    eq(link_chart_info(page)['html'], '', '몸 기록 없음')
+    no_errors(page)
+    # 운동한 주가 2주 미만 → 숨김
+    one_week = [r for r in make_records(80) if r['date'] >= iso(t - datetime.timedelta(days=5)) and r['type'] != '근력']
+    page = env.new_page(db={'logs/' + UID: make_doc(one_week, make_body(80))})
+    page.evaluate("plGoTab('stats')")
+    eq(link_chart_info(page)['html'], '', '운동한 주가 1주뿐이면 숨김')
+    # 지난 달을 보는 중에도, 7일/이번 달 전환에도 같은 모양(12주는 오늘 기준)
+    page = env.new_page(db=standard_db(80))
+    page.evaluate("plGoTab('stats'); plSetPeriod('month')")
+    check(link_chart_info(page)['html'] != '', '이번 달 보기에서도 보여야 합니다')
+    page.evaluate("plStatsMonthShift(-1)")
+    check(link_chart_info(page)['html'] != '', '지난 달 보기에서도 보여야 합니다(오늘 기준 12주)')
+    no_errors(page)
+
+
+@test('분석 화면: 폭 390·320, 어두운 화면, 큰 글자에서 새 칸(운동과 몸의 변화·목표 문장)이 넘치거나 겹치지 않습니다')
+def t_stats_layout_3(env):
+    st = dict(DEFAULT_SETTINGS); st['bodyGoal'] = 'lose'
+    t = today_kst()
+    body = [{'id': 'l%d' % i, 'date': iso(t - datetime.timedelta(days=i)), 'weight': round(70.0 + i * 0.05, 2), 'waist': 80.0 + (i % 5) * 0.1 if i % 4 == 0 else None} for i in range(0, 80)]
+    db = {'logs/' + UID: make_doc(make_records(80), body, st)}
+    for vw, dark, big in ((390, False, None), (320, False, None), (390, True, None), (320, True, '26px'), (375, False, '23px')):
+        page = env.new_page(db=db, viewport=(vw, 900), dark=dark)
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        page.evaluate("plGoTab('stats')")
+        page.wait_for_timeout(120)
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        audit(page, '#scr-stats', label)
+        shot(page, f'stats3-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        page.evaluate("plGoTab('today')")
+        audit(page, '#scr-today', label + ' 오늘')
+        no_errors(page, label)
+        page.context.close()
+
+
 # ── 실행 ─────────────────────────────────────────────────────────────────────
 def main():
     from playwright.sync_api import sync_playwright
