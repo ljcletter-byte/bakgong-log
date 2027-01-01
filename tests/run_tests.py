@@ -2201,6 +2201,263 @@ def t_chart_xlabels_no_overlap(env):
         page.context.close()
 
 
+# ════════════════════════════════════════════════════════════════════════════
+# 5. 근력: 이번 주 쓴 부위(어림 계산) · 계산 기준 보기 / 새해에 발견한 날짜 줄 넘침
+# ════════════════════════════════════════════════════════════════════════════
+def str_rec(days_ago, exercises, n=0):
+    """days_ago일 전의 가짜 근력 기록. exercises = [(이름, 세트 목록, 단위), …]"""
+    d = iso(today_kst() - datetime.timedelta(days=days_ago))
+    r = blank('w_1700000100%03d_%d' % (days_ago, n), d, '근력', 0)
+    r['exercises'] = [{'name': nm, 'unit': unit, 'sets': sets} for nm, sets, unit in exercises]
+    return r
+
+
+def parts_page(env, recs, viewport=(390, 1800), dark=False, big=None, settings=None):
+    """근력 기록 recs 로 앱을 열고 분석 탭으로 가요. (writes 를 재려면 직접 new_page 를 쓰세요)"""
+    page = env.new_page(db={'logs/' + UID: make_doc(recs, [], settings)}, viewport=viewport, dark=dark)
+    if big:
+        page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+    page.evaluate("plGoTab('stats')")
+    page.wait_for_timeout(120)
+    return page
+
+
+PARTS_JS = """()=>{
+  const w = document.getElementById('pl-str-parts');
+  const how = w.querySelector('.parts-how');
+  const rows = Array.from(w.querySelectorAll('.part-row')).map(li => ({
+    part: li.querySelector('.part-name').textContent.trim(),
+    val: li.querySelector('.goal-row > span:last-child').textContent.replace(/\\s+/g, ' ').trim(),
+    w: li.querySelector('.goal-bar > span').style.width,
+    bg: li.querySelector('.goal-bar > span').style.background,
+    say: li.querySelector('.sr-only').textContent.trim(),
+    hidden: li.querySelector('.goal-row').getAttribute('aria-hidden') === 'true' && li.querySelector('.goal-bar').getAttribute('aria-hidden') === 'true'
+  }));
+  return { empty: w.innerHTML.trim() === '', rows, text: w.textContent,
+    head: (w.querySelector('[role=heading]') || {}).textContent || '',
+    level: (w.querySelector('[role=heading]') || { getAttribute(){ return null } }).getAttribute('aria-level'),
+    foot: Array.from(w.querySelectorAll('.parts-foot')).map(e => e.textContent.trim()),
+    hasHow: !!how, howOpen: !!(how && how.open),
+    howItems: how ? Array.from(how.querySelectorAll('.parts-map li')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()) : [],
+    imgs: w.querySelectorAll('img').length };
+}"""
+
+
+def read_parts(page):
+    return page.evaluate(PARTS_JS)
+
+
+PARTS_BANNED = ['부족', '나쁘', '위험', '경고', '모자라', '실패', '게으', '못 했', '더 해야', '해야 해요']    # 판단하는 말은 쓰지 않습니다(스트라바에서도 '기분 나쁘다'는 의견)
+
+
+@test('이번 주 쓴 부위: 최근 7일의 근력 기록을 부위별 쓴 날·세트로 세어 근력 기록 위에 막대로 보이고, 계산 기준은 접어 둔 채 표로 알려 줍니다')
+def t_parts_calc_display(env):
+    recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]),
+            str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
+            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('턱걸이', [5, 5], '회')]),
+            str_rec(8, [('스쿼트', [20] * 5, '회')]),                                  # 7일 밖 → 세지 않음
+            blank('w_1700000100001_h', iso(today_kst() - datetime.timedelta(days=1)), '훌라후프', 30)]   # 유산소 → 세지 않음
+    page = parts_page(env, recs)
+    r = read_parts(page)
+    check(not r['empty'], '최근 7일에 근력 기록이 있으면 칸이 보여야 합니다')
+    eq(r['head'], '이번 주 쓴 부위', '구역 제목')
+    eq(r['level'], '2', '제목 수준(화면 읽기)')
+    eq([(x['part'], x['val'], x['w']) for x in r['rows']], [
+        ('가슴', '2/2일 · 6세트 ✓', '100%'), ('어깨', '2/2일 · 3세트 ✓', '100%'), ('팔', '2/2일 · 3세트 ✓', '100%'),
+        ('코어', '1/2일 · 3세트', '50%'), ('하체', '1/2일 · 4세트', '50%'), ('등', '0/2일 · 0세트', '0%')], '부위별 쓴 날·세트·막대 길이')
+    check(all('var(--purple)' in x['bg'] for x in r['rows']), '막대는 근력 색(보라)이어야 합니다(초록은 목표 달성, 강도 색은 쓰지 않음)')
+    eq([x['say'] for x in r['rows']][::3], ['가슴: 최근 7일 중 2일, 6세트. 기준인 주 2일을 채웠어요.', '코어: 최근 7일 중 1일, 3세트.'], '화면 읽기 문장')
+    eq(r['rows'][5]['say'], '등: 최근 7일 중 0일, 0세트.', '화면 읽기 문장(안 쓴 부위)')
+    check(all(x['hidden'] for x in r['rows']), '보이는 막대·숫자는 aria-hidden 이어야 합니다(말로 풀어 쓴 글을 따로 둠)')
+    eq(r['foot'], ['아직 쓰지 않은 부위: 등', '부위를 몰라 계산에서 뺀 종목: 턱걸이'], '안내 줄')
+    for w_ in PARTS_BANNED:
+        check(w_ not in r['text'], f'판단하는 말("{w_}")을 쓰면 안 됩니다: {r["text"][:80]}')
+    check('운동 효과를 잰 값은 아니에요' in r['text'], '효과를 잰 값이 아니라는 안내가 있어야 합니다')
+    check('주 2일' in r['text'] and '세계보건기구' in r['text'] and '한국인을 위한 신체활동지침' in r['text'], '기준선(주 2일)의 근거가 적혀 있어야 합니다')
+    # 계산 기준: 접혀 있고, 표에는 기본 종목이 모두 나옵니다
+    check(r['hasHow'] and not r['howOpen'], '계산 기준은 접힌 채로 시작해야 합니다')
+    eq(len(r['howItems']), 6, '계산 기준 표 줄 수')
+    eq(r['howItems'][0], '팔굽혀펴기 주로 가슴 · 거드는 부위 어깨·팔', '표 첫 줄')
+    eq(r['howItems'][-1], '플랭크 주로 코어 · 거드는 부위 어깨', '표 마지막 줄')
+    presets = page.evaluate("PL_STR_PRESETS.map(p=>p.name)")
+    check(all(any(it.startswith(n) for it in r['howItems']) for n in presets), '기본 종목이 계산 기준 표에 모두 있어야 합니다: ' + str(presets))
+    # 자리: 근력 기록 바로 위
+    order = page.evaluate("()=>{const a=document.getElementById('pl-str-parts'), b=document.getElementById('pl-strength-stats'); return { before: !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), sameParent: a.parentElement===b.parentElement, next: a.nextElementSibling===b }}")
+    check(order['before'] and order['sameParent'] and order['next'], f'"이번 주 쓴 부위"는 "근력 기록" 바로 위에 있어야 합니다: {order}')
+    # 펼치면 본문이 보이고, 기간 단추를 눌러 다시 그려도 펼친 채로 남습니다
+    page.click('.parts-how > summary')
+    check(read_parts(page)['howOpen'], '누르면 펼쳐져야 합니다')
+    before = read_parts(page)['rows']
+    for per in ('month', 'week'):
+        page.click(f'button[data-period="{per}"]')
+        page.wait_for_timeout(80)
+        after = read_parts(page)
+        check(after['howOpen'], f'기간({per})을 바꿔 다시 그려도 펼친 계산 기준이 닫히면 안 됩니다')
+        eq(after['rows'], before, f'기간({per})과 상관없이 같은 값이어야 합니다')
+    no_errors(page, '쓴 부위')
+    page.context.close()
+
+
+@test('이번 주 쓴 부위: 계산 규칙(주로 1세트·거드는 0.5세트, 같은 날은 하루, 7일 경계, 이름 표기 차이, 잘못된 값)이 맞고 저장은 건드리지 않습니다')
+def t_parts_rules(env):
+    # ① 규칙: 1세트뿐이면 거드는 부위는 0.5세트(쓴 날 아님), 플랭크는 코어 2세트+어깨 1세트, 같은 날 기록 둘은 하루, 7일 경계(6일 전 포함·7일 전 제외)
+    recs = [str_rec(6, [('팔굽혀펴기', [20], '회')]),
+            str_rec(7, [('스쿼트', [20, 20, 20], '회')]),
+            str_rec(0, [('플랭크', [40, 35], '초')]),
+            str_rec(1, [('스쿼트', [10, 10], '회')], n=1), str_rec(1, [('런지', [10, 10], '회')], n=2)]
+    page = env.new_page(db={'logs/' + UID: make_doc(recs, [], None)}, viewport=(390, 1800))
+    w0 = writes(page)
+    page.evaluate("plGoTab('stats')")
+    page.wait_for_timeout(120)
+    r = read_parts(page)
+    eq([(x['part'], x['val']) for x in r['rows']], [
+        ('가슴', '1/2일 · 1세트'), ('어깨', '1/2일 · 1.5세트'), ('팔', '0/2일 · 0.5세트'),
+        ('코어', '1/2일 · 2세트'), ('하체', '1/2일 · 4세트'), ('등', '0/2일 · 0세트')], '규칙에 따른 값')
+    eq([x['w'] for x in r['rows']], ['50%', '50%', '0%', '50%', '50%', '0%'], '막대 길이(기준은 주 2일)')
+    eq(r['rows'][2]['say'], '팔: 최근 7일 중 0일, 0.5세트.', '0.5세트 화면 읽기 문장')
+    eq(r['foot'], ['아직 쓰지 않은 부위: 등'], '안 쓴 부위(0.5세트라도 쓴 부위는 제외)')
+    # 보기만 하고 저장하지 않습니다(서버에 쓰는 것 없음, 보내지 못한 변경 없음)
+    page.click('.parts-how > summary')
+    page.click('button[data-period="month"]')
+    page.wait_for_timeout(80)
+    eq(writes(page), w0, '서버에 쓴 횟수')
+    eq(page.evaluate("PL_PENDING.length"), 0, '보내지 못한 변경')
+    # ② 이름 표기: 띄어쓰기·하이픈·대소문자가 달라도 같은 종목, 모르는 이름·프로토타입 이름은 null
+    m = page.evaluate("""()=>['푸시업','푸쉬업','PushUp','push-up','팔굽혀 펴기','싯업','Sit_Up','힙브릿지','힙 브릿지','힙-브릿지','  스쿼트 ','런지','플랭크',
+        '턱걸이','','런지2','constructor','__proto__','toString','hasOwnProperty'].map(n=>[n,(plStrPartsOf(n)||{}).name||null])""")
+    eq(dict((a, b) for a, b in m), {'푸시업': '팔굽혀펴기', '푸쉬업': '팔굽혀펴기', 'PushUp': '팔굽혀펴기', 'push-up': '팔굽혀펴기', '팔굽혀 펴기': '팔굽혀펴기',
+                                    '싯업': '윗몸일으키기', 'Sit_Up': '윗몸일으키기', '힙브릿지': '힙 브릿지', '힙 브릿지': '힙 브릿지', '힙-브릿지': '힙 브릿지',
+                                    '  스쿼트 ': '스쿼트', '런지': '런지', '플랭크': '플랭크',
+                                    '턱걸이': None, '': None, '런지2': None, 'constructor': None, '__proto__': None, 'toString': None, 'hasOwnProperty': None}, '이름 → 표의 종목')
+    # ③ 표 자체: 기본 종목이 모두 있고, 부위 이름이 정해진 6개 안에 있으며, 이름·별칭이 서로 겹치지 않습니다
+    t_ = page.evaluate("""()=>{
+      const keys = []; PL_STR_PARTS.forEach(p => { keys.push(plStrKey(p.name)); (p.alias||[]).forEach(a => keys.push(plStrKey(a))); });
+      return { presets: PL_STR_PRESETS.map(p => [p.name, !!plStrPartsOf(p.name)]),
+               parts: PL_PARTS, partsOk: PL_STR_PARTS.every(p => p.main.length>=1 && p.main.concat(p.help).every(x => PL_PARTS.indexOf(x)>=0) && p.main.every(x => p.help.indexOf(x)<0)),
+               uniq: keys.length === new Set(keys).size, goal: PL_PART_GOAL_DAYS }; }""")
+    check(all(ok for _, ok in t_['presets']), '기본 종목이 계산 기준 표에 없습니다(PL_STR_PRESETS에 종목을 더하면 PL_STR_PARTS에도 더하세요): ' + str(t_['presets']))
+    eq(t_['parts'], ['가슴', '어깨', '팔', '코어', '하체', '등'], '부위 목록')
+    check(t_['partsOk'], '표의 종목마다 주로 쓰는 부위가 하나 이상이고, 부위 이름이 목록 안에 있고, 주로·거드는 부위가 겹치지 않아야 합니다')
+    check(t_['uniq'], '종목 이름·별칭이 서로 겹칩니다')
+    eq(t_['goal'], 2, '기준 일수(WHO·한국인을 위한 신체활동지침: 주 2일)')
+    no_errors(page, '쓴 부위 규칙')
+    page.context.close()
+
+    # ④ 잘못된 세트 값은 세지 않고(모르는 종목으로도 안 치고), 숫자 문자열은 셉니다
+    page = parts_page(env, [str_rec(1, [('스쿼트', ['a', -1, 0, None], '회')])])
+    check(read_parts(page)['empty'], '세트 값이 모두 잘못됐으면 칸이 보이면 안 됩니다')
+    r = page.evaluate("""()=>{ PL_STRENGTH.length = 0;
+      PL_STRENGTH.push({ id:'x1', date:plToday(), type:'근력', exercises:[ { name:'스쿼트', unit:'회', sets:['a', 15, '12', -3, null] }, { name:'', unit:'회', sets:[5] }, null, { name:'런지' } ] });
+      return plStrengthParts(); }""")
+    eq([(x['part'], x['sets']) for x in r['rows'] if x['sets']], [('하체', 2)], '잘못된 값은 빼고 2세트')
+    eq(r['unknown'], [], '이름이 없는 종목·세트 없는 종목은 "모르는 종목"으로 치지 않습니다')
+    page.context.close()
+
+    # ⑤ 칸이 숨는 경우: 근력 기록이 없을 때, 7일 전 기록뿐일 때 — 바로 6일 전이면 보임
+    page = parts_page(env, make_records(30)[:0] + [blank('w_1700000100002_h', iso(today_kst()), '훌라후프', 30)])
+    check(read_parts(page)['empty'], '근력 기록이 없으면 칸이 보이면 안 됩니다')
+    page.context.close()
+    page = parts_page(env, [str_rec(7, [('스쿼트', [20, 20], '회')]), str_rec(12, [('팔굽혀펴기', [10], '회')])])
+    check(read_parts(page)['empty'], '7일보다 오래된 기록뿐이면 칸이 보이면 안 됩니다')
+    page.context.close()
+    page = parts_page(env, [str_rec(6, [('스쿼트', [20, 20], '회')])])
+    check(not read_parts(page)['empty'], '6일 전 기록은 최근 7일에 들어갑니다')
+    page.context.close()
+
+    # ⑥ 모르는 종목뿐이면 막대 없이 안내만(표는 볼 수 있음), 많으면 4개까지만 보이고 "외 N개"
+    page = parts_page(env, [str_rec(1, [('턱걸이', [5, 5], '회'), ('A2', [1], '회'), ('A3', [1], '회'), ('A4', [1], '회'), ('A5', [1], '회')])])
+    r = read_parts(page)
+    eq(len(r['rows']), 0, '모르는 종목뿐이면 막대가 없어야 합니다')
+    eq(r['foot'], ['부위를 몰라 계산에서 뺀 종목: 턱걸이, A2, A3, A4 외 1개'], '안내 줄(4개까지)')
+    check(r['hasHow'], '그래도 계산 기준은 볼 수 있어야 합니다')
+    page.context.close()
+
+    # ⑦ 종목 이름에 HTML 이 들어 있어도 글자로만 보입니다
+    bad = '<img src=x onerror="window.__xss=1">'
+    page = parts_page(env, [str_rec(1, [(bad, [5], '회')])])
+    r = read_parts(page)
+    eq(r['imgs'], 0, '칸 안에 그림 요소가 생기면 안 됩니다')
+    check(bad in r['foot'][0], '이름이 글자 그대로 보여야 합니다: ' + str(r['foot']))
+    eq(page.evaluate("window.__xss"), None, '이름 속 코드가 실행되면 안 됩니다')
+    no_errors(page, '쓴 부위 이름')
+    page.context.close()
+
+
+@test('이번 주 쓴 부위: 폭 390·375·320, 어두운 화면, 큰 글자에서 넘치거나 겹치지 않고, 계산 기준을 펼친 글자도 12px 이상이며 누르는 곳이 44px 이상입니다')
+def t_parts_layout(env):
+    recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]), str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
+            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('가짜로 아주 길게 지어 본 직접 입력 종목 이름입니다', [5, 5], '회')])]
+    geo = """()=>{
+      const card = document.querySelector('#pl-str-parts .chart-card'), c = card.getBoundingClientRect();
+      const bad = [], inter = (a, b) => a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
+      let prev = -1;
+      document.querySelectorAll('#pl-str-parts .part-row').forEach(li => {
+        const nm = li.querySelector('.part-name').getBoundingClientRect(), vl = li.querySelector('.goal-row > span:last-child').getBoundingClientRect();
+        const tr = li.querySelector('.goal-bar').getBoundingClientRect(), fl = li.querySelector('.goal-bar > span').getBoundingClientRect();
+        const pct = parseFloat(li.querySelector('.goal-bar > span').style.width) / 100;
+        const part = li.querySelector('.part-name').textContent;
+        if(inter(nm, vl)) bad.push(part + ': 이름과 값이 겹칩니다');
+        [nm, vl, tr].forEach(b => { if(b.left < c.left - 1 || b.right > c.right + 1) bad.push(part + ': 카드 밖으로 나갑니다'); });
+        if(tr.height < 6) bad.push(part + ': 막대가 너무 얇습니다 ' + tr.height);
+        if(Math.abs(fl.width - tr.width * pct) > 1.5) bad.push(part + ': 채운 길이가 다릅니다 ' + fl.width + ' / ' + tr.width * pct);
+        if(li.getBoundingClientRect().top < prev) bad.push(part + ': 순서가 뒤집혔습니다');
+        prev = li.getBoundingClientRect().top;
+      });
+      const sm = document.querySelector('#pl-str-parts .parts-how > summary').getBoundingClientRect();
+      return { bad, cardOverflow: card.scrollWidth > card.clientWidth + 1, summaryH: sm.height, summaryW: sm.width, cw: c.width };
+    }"""
+    for vw, dark, big in ((390, False, None), (375, False, '23px'), (320, False, None), (320, True, '26px'), (390, True, None)):
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        page = parts_page(env, recs, viewport=(vw, 1400), dark=dark, big=big)
+        for opened in (False, True):
+            page.evaluate("(o)=>{document.querySelector('#pl-str-parts .parts-how').open = o}", opened)
+            page.evaluate("document.getElementById('pl-str-parts').scrollIntoView({block:'start'})")
+            page.wait_for_timeout(60)
+            lab = f'{label} 계산기준 {"펼침" if opened else "접힘"}'
+            audit(page, '#scr-stats', lab)
+            g = page.evaluate(geo)
+            check(not g['bad'], f'{lab}: ' + '; '.join(g['bad'][:4]))
+            check(not g['cardOverflow'], f'{lab}: 카드 안에서 가로로 넘칩니다')
+            check(g['summaryH'] >= 43.5 and g['summaryW'] >= 43.5, f'{lab}: "계산 기준 보기"가 44px보다 작습니다 {g["summaryW"]:.0f}x{g["summaryH"]:.0f}')
+            shot(page, f'parts-{vw}{"-dark" if dark else ""}{"-big" if big else ""}-{"open" if opened else "closed"}')
+        # 키보드: 계산 기준 줄에 Tab 으로 닿고 Enter 로 펴집니다(포커스 표시는 공통 :focus-visible)
+        page.evaluate("(o)=>{const d=document.querySelector('#pl-str-parts .parts-how'); d.open=false; d.querySelector('summary').focus()}", False)
+        page.keyboard.press('Enter')
+        check(read_parts(page)['howOpen'], f'{label}: 키보드 Enter 로 펼쳐져야 합니다')
+        no_errors(page, label)
+        page.context.close()
+
+
+@test('몸 변화 그래프 아래 날짜: 처음 날짜에 연도가 붙어 길어져도 가장 좁은 화면·큰 글자에서 화면 밖으로 나가지 않습니다(새해 첫날 시험이 찾아낸 문제)')
+def t_chart_dates_with_year(env):
+    t = today_kst()
+    # 가장 오래된 기록이 420일 전이라 언제 돌려도 '작년 이전' → 처음 날짜가 "2025년 …"처럼 길어집니다
+    body = [{'id': 'y%d' % i, 'date': iso(t - datetime.timedelta(days=i)), 'weight': round(70.0 + i * 0.01, 2),
+             'waist': 80.0 if i % 60 == 0 else None, 'restingHr': 60 + i % 3} for i in range(0, 421, 3)]
+    db = {'logs/' + UID: make_doc(make_records(30), body)}
+    for vw, dark, big in ((320, True, '26px'), (320, False, '26px'), (375, False, '23px'), (390, False, None)):
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        page = env.new_page(db=db, viewport=(vw, 900), dark=dark)
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        page.evaluate("plGoTab('stats')")
+        page.click('#pl-body-range button[data-range="all"]')
+        page.wait_for_timeout(100)
+        firsts = page.evaluate("Array.from(document.querySelectorAll('#pl-weight-trend-chart .chart-dates span:first-child, #pl-waist-trend-chart .chart-dates span:first-child, #pl-hr-trend-chart .chart-dates span:first-child')).map(e=>e.textContent)")
+        eq(len(firsts), 3, '날짜 줄이 있는 몸 변화 그래프 수')
+        check(all('년' in f for f in firsts), f'시험 전제: 처음 날짜에 연도가 붙어야 합니다: {firsts}')
+        page.evaluate("document.getElementById('pl-weight-trend-chart').scrollIntoView({block:'start'})")
+        audit(page, '#scr-stats', label)
+        # 두 줄로 나뉘어도 오른쪽(오늘) 날짜는 오른쪽 끝에 붙어 있어야 합니다
+        ok = page.evaluate("""()=>Array.from(document.querySelectorAll('.chart-dates')).every(row => {
+            const a = row.children[0].getBoundingClientRect(), b = row.children[1].getBoundingClientRect(), r = row.getBoundingClientRect();
+            return Math.abs(b.right - r.right) <= 1 && (b.left >= a.right - 1 || b.top >= a.bottom - 1); })""")
+        check(ok, f'{label}: 오른쪽 날짜가 오른쪽 끝에 붙어 있고 왼쪽 날짜와 겹치지 않아야 합니다')
+        shot(page, f'chart-dates-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        no_errors(page, label)
+        page.context.close()
+
+
 # ── 실행 ─────────────────────────────────────────────────────────────────────
 def main():
     from playwright.sync_api import sync_playwright

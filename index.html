@@ -195,6 +195,24 @@ svg text{font-variant-numeric:tabular-nums;}
 .goal-bar{height:7px;border-radius:var(--r-pill);background:var(--surface-2);overflow:hidden;}
 .goal-bar span{display:block;height:100%;border-radius:var(--r-pill);background:var(--green);}
 .goal-bar.week span{background:var(--blue);}
+/* 이번 주 쓴 부위(분석): 근력 기록을 부위별로 어림해 센 막대. 목표 카드(.goal-row·.goal-bar)와 같은 모양이에요 */
+.parts-sub{font-size:var(--fs-1);color:var(--text-dim);line-height:1.5;margin:0 0 12px;}
+.part-list{list-style:none;margin:0;padding:0;}
+.part-row{margin-bottom:12px;}
+.part-row .goal-row{margin-bottom:6px;}
+.part-row .goal-row > span:last-child{white-space:normal;text-align:right;}   /* 큰 글자에서는 "2/2일 ·"과 "6세트 ✓"가 두 줄로 나뉘어요(덩어리 안에서는 끊기지 않아요) */
+.part-name{font-weight:700;color:var(--text);}
+.part-ok{font-weight:800;color:var(--green-tx);}   /* 기준(주 2일)을 채운 부위의 ✓ — 색만이 아니라 글자(✓)와 화면 읽기 문장으로도 알려요 */
+.parts-foot{font-size:var(--fs-1);color:var(--text-dim);line-height:1.6;margin:2px 0 0;}
+.parts-how{margin-top:10px;border-top:1px solid var(--border);}
+.parts-how > summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:var(--fs-2);font-weight:600;color:var(--green-tx);cursor:pointer;}
+.parts-how > summary::-webkit-details-marker{display:none;}
+.parts-how > summary::after{content:'▸';flex-shrink:0;}
+.parts-how[open] > summary::after{content:'▾';}
+.parts-how-body{font-size:var(--fs-2);color:var(--text-dim);line-height:1.7;padding-bottom:6px;}
+.parts-how-body p{margin:0 0 8px;}
+.parts-map{margin:0 0 8px;padding-left:18px;}
+.parts-map li{margin-bottom:3px;}
 
 /* 트렌드 카드 — 숫자+스파크라인 */
 .trend-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
@@ -226,7 +244,8 @@ svg text{font-variant-numeric:tabular-nums;}
 .body-col-chg{font-size:var(--fs-1);color:var(--text-dim);margin-top:3px;line-height:1.4;}
 .nb{white-space:nowrap;}
 .lbl-hint{font-size:var(--fs-1);font-weight:500;color:var(--text-faint);}
-.chart-dates{display:flex;justify-content:space-between;gap:8px;font-size:var(--fs-1);color:var(--text-faint);font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:2px;}
+.chart-dates{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-size:var(--fs-1);color:var(--text-faint);font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:2px;}
+.chart-dates > span:last-child{margin-left:auto;text-align:right;}   /* 새해에는 처음 날짜에 '2026년'이 붙어 길어져요. 가장 좁은 화면·큰 글자에서는 두 날짜가 두 줄로 나뉘고(날짜 하나는 끊기지 않음), 오른쪽 날짜는 계속 오른쪽에 붙어요 */
 .chart-note{font-size:var(--fs-1);color:var(--text-dim);margin-top:6px;line-height:1.5;}
 .body-sub{font-size:var(--fs-1);color:var(--text-dim);margin-top:10px;padding-top:10px;border-top:1px solid var(--border);line-height:1.7;}
 .bmi-pill{display:inline-block;font-size:var(--fs-1);font-weight:700;padding:2px 8px;
@@ -877,6 +896,7 @@ svg text{font-variant-numeric:tabular-nums;}
       <div class="sec-label" role="heading" aria-level="2">이번 달 · 지난달 비교</div>
       <div id="pl-month-compare"></div>
     </div>
+    <div id="pl-str-parts"></div>
     <div id="pl-strength-stats"></div>
     <div id="pl-coach-section">
       <div class="sec-label" role="heading" aria-level="2">코치의 피드백</div>
@@ -2853,6 +2873,105 @@ async function plSaveStrength(){
   if(ok && weekBefore<goalS && weekAfter>=goalS) msg += ' · 🎯 이번 주 근력 목표 달성!';
   if(ok) plToast(msg);
   else plToastWithAction(msg, '지금 저장', plFlushNow, 6000);
+}
+
+// ── 이번 주 쓴 부위 (근력 기록을 부위별로 어림해 세요) ──────────────────────────
+// 운동 '효과'를 잰 값이 아니에요. 종목마다 '주로 쓰는 부위'와 '거드는 부위'를 아래 표로 정해 두고, 최근 7일의 세트를 부위별로 더해요
+// (주로 쓰는 부위는 1세트=1점, 거드는 부위는 0.5점. 무게는 적지 않으니 쓰지 않아요). 막대 끝은 부위마다 주 2일이에요
+// (WHO·한국인을 위한 신체활동지침: 근력운동은 주 2일 이상). 표는 어림이고 자세에 따라 달라져요 — 예: 윗몸일으키기는 고관절 굽힘근(허벅지 앞)도
+// 함께 쓰이지만 '하체'로 세지 않아요. 기본 종목(PL_STR_PRESETS)을 더하면 이 표에도 꼭 더하세요(시험이 확인해요).
+// 표에 없는 종목(직접 입력)은 계산에서 빼고 화면에 알려요. 저장하는 값은 없어요(기록에서 계산만 해요).
+const PL_PARTS = ['가슴','어깨','팔','코어','하체','등'];
+const PL_PART_GOAL_DAYS = 2;
+const PL_STR_PARTS = [
+  { name:'팔굽혀펴기',   main:['가슴'], help:['어깨','팔'], alias:['푸시업','푸쉬업','pushup'] },
+  { name:'윗몸일으키기', main:['코어'], help:[],            alias:['싯업','situp'] },
+  { name:'스쿼트',       main:['하체'], help:[] },
+  { name:'런지',         main:['하체'], help:[] },
+  { name:'힙 브릿지',    main:['하체'], help:[] },
+  { name:'플랭크',       main:['코어'], help:['어깨'] }
+];
+let PL_STR_PART_MAP = null;
+function plStrKey(n){ return String(n==null?'':n).replace(/[\s\-_.·]/g,'').toLowerCase(); }   // 띄어쓰기·하이픈이 달라도 같은 종목으로 봐요('힙브릿지')
+function plStrPartsOf(name){
+  if(!PL_STR_PART_MAP){
+    PL_STR_PART_MAP = Object.create(null);
+    PL_STR_PARTS.forEach(function(p){
+      PL_STR_PART_MAP[plStrKey(p.name)] = p;
+      (p.alias||[]).forEach(function(a){ PL_STR_PART_MAP[plStrKey(a)] = p; });
+    });
+  }
+  return PL_STR_PART_MAP[plStrKey(name)] || null;
+}
+function plPartNum(x){ return String(Math.round(x*10)/10); }    // 3 → "3", 2.5 → "2.5"
+
+// 최근 7일(오늘 포함, '이번 주 N/2회'와 같은 기간)의 근력 기록을 부위별로 세어요.
+// 돌려주는 값: { known(부위를 아는 종목을 한 세트라도 했는가), unknown:[표에 없어 뺀 종목 이름], rows:[{ part, days(쓴 날 수), sets(세트 점수), done(기준 이상) }] }
+// '쓴 날'은 그날 그 부위 점수가 1점 이상인 날이에요(거드는 부위는 2세트 이상 한 날).
+function plStrengthParts(){
+  const start = plDaysAgo(6);
+  const score = {};
+  PL_PARTS.forEach(function(p){ score[p] = {}; });
+  const unknown = [];
+  let known = false;
+  PL_STRENGTH.forEach(function(w){
+    if(!(plFromISO(w.date)>=start)) return;
+    (w.exercises||[]).forEach(function(e){
+      if(!e) return;
+      const n = Array.isArray(e.sets) ? e.sets.filter(function(v){ return Number(v)>0; }).length : 0;     // 횟수(초)를 적은 세트만 세요
+      if(!n) return;
+      const nm = String(e.name==null ? '' : e.name).trim();
+      if(!nm) return;                                                    // 이름이 없는 종목은 보여 줄 것도 셀 것도 없어요
+      const info = plStrPartsOf(nm);
+      if(!info){ if(unknown.indexOf(nm)<0) unknown.push(nm); return; }
+      known = true;
+      info.main.forEach(function(p){ score[p][w.date] = (score[p][w.date]||0) + n; });
+      info.help.forEach(function(p){ score[p][w.date] = (score[p][w.date]||0) + n*0.5; });
+    });
+  });
+  const rows = PL_PARTS.map(function(p){
+    let days = 0, sets = 0;
+    Object.keys(score[p]).forEach(function(d){ sets += score[p][d]; if(score[p][d]>=1) days++; });
+    return { part:p, days:days, sets:sets, done:days>=PL_PART_GOAL_DAYS };
+  });
+  return { known:known, unknown:unknown, rows:rows };
+}
+
+function plRenderStrengthParts(){
+  const wrap = document.getElementById('pl-str-parts');
+  if(!wrap) return;
+  const r = plStrengthParts();
+  if(!r.known && !r.unknown.length){ wrap.innerHTML = ''; return; }      // 최근 7일에 근력 기록이 없으면 칸 전체를 숨겨요
+  const wasOpen = !!wrap.querySelector('.parts-how[open]');              // 기간 단추를 눌러 다시 그려도 펼친 '계산 기준'은 그대로 둬요
+  const goal = PL_PART_GOAL_DAYS;
+  let list = '';
+  if(r.known){
+    list = '<ul class="part-list" role="list" aria-label="부위별로 쓴 날 수와 세트 수">'+r.rows.map(function(x){
+      const sets = plPartNum(x.sets);
+      const say = x.part+': 최근 7일 중 '+x.days+'일, '+sets+'세트'+(x.done ? '. 기준인 주 '+goal+'일을 채웠어요' : '')+'.';
+      return '<li class="part-row">'+
+        '<div class="goal-row" aria-hidden="true"><span class="part-name">'+x.part+'</span>'+
+          '<span><span class="nb">'+x.days+'/'+goal+'일 ·</span> <span class="nb">'+sets+'세트</span>'+(x.done ? ' <span class="part-ok">✓</span>' : '')+'</span></div>'+
+        '<div class="goal-bar" aria-hidden="true"><span style="width:'+Math.min(100, x.days/goal*100)+'%;background:var(--purple)"></span></div>'+
+        '<span class="sr-only">'+say+'</span></li>';
+    }).join('')+'</ul>';
+  }
+  // 아직 안 쓴 부위·표에 없는 종목은 사실만 알려요(모자라다·경고 같은 말은 쓰지 않아요)
+  const idle = r.known ? r.rows.filter(function(x){ return x.sets===0; }).map(function(x){ return x.part; }) : [];
+  const foot = (idle.length ? '<p class="parts-foot">아직 쓰지 않은 부위: '+idle.join(', ')+'</p>' : '')+
+    (r.unknown.length ? '<p class="parts-foot">부위를 몰라 계산에서 뺀 종목: '+r.unknown.slice(0,4).map(plEsc).join(', ')+(r.unknown.length>4 ? ' 외 '+(r.unknown.length-4)+'개' : '')+'</p>' : '');
+  const map = PL_STR_PARTS.map(function(p){
+    return '<li><span class="nb"><b>'+p.name+'</b></span> 주로 '+p.main.join('·')+(p.help.length ? ' · 거드는 부위 '+p.help.join('·') : '')+'</li>';
+  }).join('');
+  const how = '<details class="parts-how"'+(wasOpen ? ' open' : '')+'><summary>계산 기준 보기</summary><div class="parts-how-body">'+
+    '<p>운동 종류마다 주로 쓰는 부위와 거드는 부위를 정해 두었어요. 한 세트를 하면 주로 쓰는 부위는 1세트, 거드는 부위는 0.5세트로 세요. 무게는 적지 않아서 쓰지 않아요.</p>'+
+    '<ul class="parts-map">'+map+'</ul>'+
+    '<p>\'쓴 날\'은 그날 그 부위가 1세트 이상으로 세어진 날이에요. 거드는 부위는 2세트 이상 한 날이 돼요. 푸시업·싯업처럼 같은 뜻의 이름은 같은 종목으로 봐요.</p>'+
+    '<p>막대 끝(100%)은 주 '+goal+'일이에요. 세계보건기구(WHO)는 주요 근육을 쓰는 근력운동을 주 2일 이상, 한국인을 위한 신체활동지침도 성인에게 근력운동을 주 2일 이상 권해서 정했어요. 근육을 키우는 것이 목표라면 부위당 주 10세트 안팎이 한 기준이에요(미국스포츠의학회 2026 지침 요약).</p>'+
+    '<p>운동 종류별 사용 부위를 어림해 센 값이에요. 같은 운동도 자세에 따라 달라지고, 실제 근육이 얼마나 자랐는지나 운동 효과를 잰 값은 아니에요. 표에 없는 종목과 훌라후프 같은 유산소는 넣지 않아요.</p>'+
+    '</div></details>';
+  wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">이번 주 쓴 부위</div>'+
+    '<div class="chart-card"><p class="parts-sub">근력 기록 기준 · 최근 7일 · 막대 끝은 부위마다 주 '+goal+'일</p>'+list+foot+how+'</div>';
 }
 
 // ── 분석 탭: 근력 기록 ──────────────────────────────────────────
@@ -5453,6 +5572,7 @@ function plRenderStats(){
     ? '<div class="sec-label" role="heading" aria-level="2">'+monLabel+' 운동 달력</div><div class="chart-card cal-card">'+plRenderHeatmapHTML(mo.y, mo.m)+'</div>'
     : '<div class="sec-label" role="heading" aria-level="2">최근 7일 운동</div><div class="chart-card cal-card">'+plRenderWeekDaysHTML()+'</div>';
   plRenderMonthCompare();
+  plRenderStrengthParts();
   plRenderStrengthStats();
   plRenderCoachFeedback();
   plRenderAiCoachSection();
