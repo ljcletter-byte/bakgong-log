@@ -1315,7 +1315,7 @@ def t_demo_blocks_everything(env):
     page.evaluate("""async () => {
       const calls = [plQuickRecord, plUndoQuickRecord, plMarkRest, plUnmarkRest, plSaveWorkout, plSaveStrength, plSaveBodyLog, plSaveSettings,
         plDeleteAllData, plCloseAccount, plMigrateFromSettings, plSeedWeek, plDeleteSamples, plOpenImport, plOpenBodyImport, plGenerateAiCoaching,
-        plUndoDeleteWorkout, ()=>plDeleteWorkout(PL_ALL[0].id)];
+        plUndoDeleteWorkout, plSavePartsEdit, plDeletePartsEdit, ()=>plDeleteWorkout(PL_ALL[0].id)];
       for(const f of calls){ try{ await f(); }catch(e){ window.__demoErr = String(e); } }
       return plCommit({t:'put', rec:{id:'w_x', date:'2026-12-10', type:'걷기', duration:10, zones:[0,0,0,0,0], memo:''}});
     }""")
@@ -2239,7 +2239,13 @@ PARTS_JS = """()=>{
     foot: Array.from(w.querySelectorAll('.parts-foot')).map(e => e.textContent.trim()),
     hasHow: !!how, howOpen: !!(how && how.open),
     howItems: how ? Array.from(how.querySelectorAll('.parts-map li')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()) : [],
-    imgs: w.querySelectorAll('img').length };
+    imgs: w.querySelectorAll('img').length,
+    unk: Array.from(w.querySelectorAll('.parts-unk-list li')).map(li => li.querySelector('.parts-unk-name').textContent.trim()),
+    unkLabels: Array.from(w.querySelectorAll('.parts-unk-list li button')).map(b => b.getAttribute('aria-label')),
+    mine: Array.from(w.querySelectorAll('.parts-mine li')).map(li => li.textContent.replace(/\\s+/g, ' ').trim()),
+    view: (w.querySelector('.parts-view button.sel') || { getAttribute(){ return null } }).getAttribute('data-view'),
+    radar: !!w.querySelector('.parts-radar'),
+    sub: (w.querySelector('.parts-sub') || {}).textContent || '' };
 }"""
 
 
@@ -2254,7 +2260,7 @@ PARTS_BANNED = ['부족', '나쁘', '위험', '경고', '모자라', '실패', '
 def t_parts_calc_display(env):
     recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]),
             str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
-            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('턱걸이', [5, 5], '회')]),
+            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('덤벨 컬', [5, 5], '회')]),
             str_rec(8, [('스쿼트', [20] * 5, '회')]),                                  # 7일 밖 → 세지 않음
             blank('w_1700000100001_h', iso(today_kst() - datetime.timedelta(days=1)), '훌라후프', 30)]   # 유산소 → 세지 않음
     page = parts_page(env, recs)
@@ -2269,16 +2275,20 @@ def t_parts_calc_display(env):
     eq([x['say'] for x in r['rows']][::3], ['가슴: 최근 7일 중 2일, 6세트. 기준인 주 2일을 채웠어요.', '코어: 최근 7일 중 1일, 3세트.'], '화면 읽기 문장')
     eq(r['rows'][5]['say'], '등: 최근 7일 중 0일, 0세트.', '화면 읽기 문장(안 쓴 부위)')
     check(all(x['hidden'] for x in r['rows']), '보이는 막대·숫자는 aria-hidden 이어야 합니다(말로 풀어 쓴 글을 따로 둠)')
-    eq(r['foot'], ['아직 쓰지 않은 부위: 등', '부위를 몰라 계산에서 뺀 종목: 턱걸이'], '안내 줄')
+    eq(r['foot'][0], '아직 쓰지 않은 부위: 등', '안 쓴 부위 줄')
+    eq(r['unk'], ['덤벨 컬'], '부위를 몰라 뺀 종목')
+    eq(r['unkLabels'], ['덤벨 컬 부위 정하기'], '부위 정하기 단추 이름표')
+    check('부위를 몰라 계산에서 뺀 종목' in r['foot'][1], '뺀 종목 안내 글: ' + str(r['foot']))
+    eq(r['view'], 'bars', '처음 보기 방식은 막대')
     for w_ in PARTS_BANNED:
         check(w_ not in r['text'], f'판단하는 말("{w_}")을 쓰면 안 됩니다: {r["text"][:80]}')
     check('운동 효과를 잰 값은 아니에요' in r['text'], '효과를 잰 값이 아니라는 안내가 있어야 합니다')
     check('주 2일' in r['text'] and '세계보건기구' in r['text'] and '한국인을 위한 신체활동지침' in r['text'], '기준선(주 2일)의 근거가 적혀 있어야 합니다')
     # 계산 기준: 접혀 있고, 표에는 기본 종목이 모두 나옵니다
     check(r['hasHow'] and not r['howOpen'], '계산 기준은 접힌 채로 시작해야 합니다')
-    eq(len(r['howItems']), 6, '계산 기준 표 줄 수')
+    eq(len(r['howItems']), 9, '계산 기준 표 줄 수')
     eq(r['howItems'][0], '팔굽혀펴기 주로 가슴 · 거드는 부위 어깨·팔', '표 첫 줄')
-    eq(r['howItems'][-1], '플랭크 주로 코어 · 거드는 부위 어깨', '표 마지막 줄')
+    eq(r['howItems'][-3:], ['턱걸이 주로 등 · 거드는 부위 팔', '덤벨 로우 주로 등 · 거드는 부위 어깨·팔', '슈퍼맨 주로 등'], '등 운동 표 줄')
     presets = page.evaluate("PL_STR_PRESETS.map(p=>p.name)")
     check(all(any(it.startswith(n) for it in r['howItems']) for n in presets), '기본 종목이 계산 기준 표에 모두 있어야 합니다: ' + str(presets))
     # 자리: 근력 기록 바로 위
@@ -2324,11 +2334,12 @@ def t_parts_rules(env):
     eq(page.evaluate("PL_PENDING.length"), 0, '보내지 못한 변경')
     # ② 이름 표기: 띄어쓰기·하이픈·대소문자가 달라도 같은 종목, 모르는 이름·프로토타입 이름은 null
     m = page.evaluate("""()=>['푸시업','푸쉬업','PushUp','push-up','팔굽혀 펴기','싯업','Sit_Up','힙브릿지','힙 브릿지','힙-브릿지','  스쿼트 ','런지','플랭크',
-        '턱걸이','','런지2','constructor','__proto__','toString','hasOwnProperty'].map(n=>[n,(plStrPartsOf(n)||{}).name||null])""")
+        '풀업','Pull-up','친업','로우','덤벨로우','백 익스텐션','덤벨 컬','','런지2','constructor','__proto__','toString','hasOwnProperty'].map(n=>[n,(plStrPartsOf(n)||{}).name||null])""")
     eq(dict((a, b) for a, b in m), {'푸시업': '팔굽혀펴기', '푸쉬업': '팔굽혀펴기', 'PushUp': '팔굽혀펴기', 'push-up': '팔굽혀펴기', '팔굽혀 펴기': '팔굽혀펴기',
                                     '싯업': '윗몸일으키기', 'Sit_Up': '윗몸일으키기', '힙브릿지': '힙 브릿지', '힙 브릿지': '힙 브릿지', '힙-브릿지': '힙 브릿지',
                                     '  스쿼트 ': '스쿼트', '런지': '런지', '플랭크': '플랭크',
-                                    '턱걸이': None, '': None, '런지2': None, 'constructor': None, '__proto__': None, 'toString': None, 'hasOwnProperty': None}, '이름 → 표의 종목')
+                                    '풀업': '턱걸이', 'Pull-up': '턱걸이', '친업': '턱걸이', '로우': '덤벨 로우', '덤벨로우': '덤벨 로우', '백 익스텐션': '슈퍼맨',
+                                    '덤벨 컬': None, '': None, '런지2': None, 'constructor': None, '__proto__': None, 'toString': None, 'hasOwnProperty': None}, '이름 → 표의 종목')
     # ③ 표 자체: 기본 종목이 모두 있고, 부위 이름이 정해진 6개 안에 있으며, 이름·별칭이 서로 겹치지 않습니다
     t_ = page.evaluate("""()=>{
       const keys = []; PL_STR_PARTS.forEach(p => { keys.push(plStrKey(p.name)); (p.alias||[]).forEach(a => keys.push(plStrKey(a))); });
@@ -2364,12 +2375,15 @@ def t_parts_rules(env):
     check(not read_parts(page)['empty'], '6일 전 기록은 최근 7일에 들어갑니다')
     page.context.close()
 
-    # ⑥ 모르는 종목뿐이면 막대 없이 안내만(표는 볼 수 있음), 많으면 4개까지만 보이고 "외 N개"
-    page = parts_page(env, [str_rec(1, [('턱걸이', [5, 5], '회'), ('A2', [1], '회'), ('A3', [1], '회'), ('A4', [1], '회'), ('A5', [1], '회')])])
+    # ⑥ 모르는 종목뿐이면 막대 없이 종목 목록만(표는 볼 수 있음), 많으면 10개까지만 보이고 "외 N개"
+    names = ['덤벨 컬'] + ['A%d' % i for i in range(2, 13)]
+    page = parts_page(env, [str_rec(1, [(n, [5, 5], '회') for n in names])])
     r = read_parts(page)
     eq(len(r['rows']), 0, '모르는 종목뿐이면 막대가 없어야 합니다')
-    eq(r['foot'], ['부위를 몰라 계산에서 뺀 종목: 턱걸이, A2, A3, A4 외 1개'], '안내 줄(4개까지)')
+    eq(r['unk'], names[:10], '종목 목록(10개까지)')
+    check(r['foot'] and r['foot'][-1] == '외 2개', '나머지 개수 안내: ' + str(r['foot']))
     check(r['hasHow'], '그래도 계산 기준은 볼 수 있어야 합니다')
+    check(not page.is_visible('.parts-view'), '막대가 없으면 보기 방식 단추도 없어야 합니다')
     page.context.close()
 
     # ⑦ 종목 이름에 HTML 이 들어 있어도 글자로만 보입니다
@@ -2377,8 +2391,14 @@ def t_parts_rules(env):
     page = parts_page(env, [str_rec(1, [(bad, [5], '회')])])
     r = read_parts(page)
     eq(r['imgs'], 0, '칸 안에 그림 요소가 생기면 안 됩니다')
-    check(bad in r['foot'][0], '이름이 글자 그대로 보여야 합니다: ' + str(r['foot']))
+    eq(r['unk'], [bad], '이름이 글자 그대로 보여야 합니다')
+    eq(r['unkLabels'], [bad + ' 부위 정하기'], '단추 이름표(속성)에도 글자 그대로 들어가야 합니다')
+    eq(page.evaluate("document.querySelectorAll('#pl-str-parts [onerror]').length"), 0, 'onerror 속성이 생기면 안 됩니다')
     eq(page.evaluate("window.__xss"), None, '이름 속 코드가 실행되면 안 됩니다')
+    page.evaluate("plOpenPartsEdit('u', 0)")
+    eq(page.evaluate("document.getElementById('pl-parts-name').textContent"), bad, '부위 정하기 화면의 이름도 글자 그대로')
+    eq(page.evaluate("document.querySelectorAll('#pl-parts-overlay img, #pl-parts-overlay [onerror]').length"), 0, '부위 정하기 화면에 그림·onerror 가 생기면 안 됩니다')
+    eq(page.evaluate("window.__xss"), None, '이름 속 코드가 실행되면 안 됩니다(부위 정하기 화면)')
     no_errors(page, '쓴 부위 이름')
     page.context.close()
 
@@ -2424,6 +2444,483 @@ def t_parts_layout(env):
         page.evaluate("(o)=>{const d=document.querySelector('#pl-str-parts .parts-how'); d.open=false; d.querySelector('summary').focus()}", False)
         page.keyboard.press('Enter')
         check(read_parts(page)['howOpen'], f'{label}: 키보드 Enter 로 펼쳐져야 합니다')
+        no_errors(page, label)
+        page.context.close()
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# 5-2. 이번 주 쓴 부위 2단계(2027-01-01): 등 운동 기본 종목 · 직접 입력 종목의 부위 정하기(설정에 저장) · 6각형 보기
+# ════════════════════════════════════════════════════════════════════════════
+def unk_recs():
+    """최근 7일 기록: 스쿼트(표에 있는 종목)와 직접 입력한 '덤벨 컬'(표에 없는 종목)."""
+    return [str_rec(2, [('스쿼트', [20, 20, 20], '회'), ('덤벨 컬', [10, 10, 10], '회')]),
+            str_rec(1, [('덤벨 컬', [10, 10], '회')], n=1)]
+
+
+def sheet_state(page):
+    """'부위 정하기' 화면의 지금 모습."""
+    return page.evaluate("""()=>({
+      open: document.getElementById('pl-parts-overlay').classList.contains('open'),
+      name: document.getElementById('pl-parts-name').textContent,
+      main: Array.from(document.querySelectorAll('#pl-parts-main [aria-pressed=true]')).map(b => b.dataset.part),
+      help: Array.from(document.querySelectorAll('#pl-parts-help [aria-pressed=true]')).map(b => b.dataset.part),
+      chips: document.querySelectorAll('#pl-parts-main .chip, #pl-parts-help .chip').length,
+      delHidden: document.getElementById('pl-parts-del').hidden,
+      err: document.getElementById('pl-parts-err').classList.contains('show') ? document.getElementById('pl-parts-err').textContent : '' })""")
+
+
+def rows_of(r):
+    return [(x['part'], x['val']) for x in r['rows']]
+
+
+@test('이번 주 쓴 부위: 등 운동(턱걸이·덤벨 로우·슈퍼맨)이 기본 종목에 들어 있어 등 막대가 차고, 기록하기 화면에도 단추로 나옵니다')
+def t_parts_back_presets(env):
+    # 턱걸이 2세트 = 등 2점(주로)·팔 1점(거드는 부위 0.5×2) / 덤벨 로우 1세트 = 등 1점·어깨 0.5·팔 0.5 / 슈퍼맨 3세트 = 등 3점
+    recs = [str_rec(5, [('턱걸이', [6, 5], '회')]), str_rec(3, [('덤벨 로우', [12], '회')]), str_rec(1, [('슈퍼맨', [15, 15, 15], '회')])]
+    page = parts_page(env, recs)
+    r = read_parts(page)
+    eq(rows_of(r), [('가슴', '0/2일 · 0세트'), ('어깨', '0/2일 · 0.5세트'), ('팔', '1/2일 · 1.5세트'),
+                    ('코어', '0/2일 · 0세트'), ('하체', '0/2일 · 0세트'), ('등', '3/2일 · 6세트 ✓')], '등 운동으로 센 값')
+    eq([x['w'] for x in r['rows']], ['0%', '0%', '50%', '0%', '0%', '100%'], '막대 길이(등은 기준을 넘어도 막대는 끝까지)')
+    eq(r['foot'], ['아직 쓰지 않은 부위: 가슴, 코어, 하체'], '안 쓴 부위 줄(표에 있는 종목이라 "몰라서 뺀 종목"은 없어야 합니다)')
+    eq(r['unk'], [], '부위를 몰라 뺀 종목')
+    # 기록하기 → 근력: 등 운동 단추와 직접 입력 예시
+    page.evaluate("plGoTab('add')")
+    page.evaluate("plSelectType('근력')")
+    chips = page.evaluate("Array.from(document.querySelectorAll('#pl-str-chips .chip')).map(b => b.textContent.trim())")
+    for nm in ('턱걸이', '덤벨 로우', '슈퍼맨'):
+        check(nm in chips, f'기록하기에 "{nm}" 단추가 있어야 합니다: {chips}')
+    check('+ 직접 입력' in chips, '직접 입력 단추는 그대로 있어야 합니다')
+    eq(page.evaluate("document.getElementById('f-str-name').getAttribute('placeholder')"), '종목 이름 (예: 덤벨 컬)', '직접 입력 칸 예시(턱걸이는 이제 기본 종목)')
+    page.click('#pl-str-chips .chip:has-text("턱걸이")')
+    eq(page.evaluate("Array.from(document.querySelectorAll('#pl-str-list .str-name')).map(e => e.textContent.replace(/\\s+/g, ' ').trim())"), ['턱걸이 (회)'], '누르면 종목 카드가 생기고 단위는 회')
+    no_errors(page, '등 운동 기본 종목')
+    page.context.close()
+    # 가장 좁은 화면·큰 글자·어두운 화면에서도 단추 줄이 넘치지 않아요(기본 종목이 6개 → 9개로 늘었으므로)
+    page = env.new_page(db={'logs/' + UID: make_doc(recs, [], None)}, viewport=(320, 1500), dark=True)
+    page.evaluate("document.documentElement.style.fontSize='26px'")
+    page.evaluate("plGoTab('add')")
+    page.evaluate("plSelectType('근력')")
+    page.wait_for_timeout(80)
+    audit(page, '#scr-add', '근력 기록하기(320·26px·어둡게)')
+    shot(page, 'str-form-320-dark-big')
+    no_errors(page, '근력 기록하기 화면')
+    page.context.close()
+
+
+@test('부위 정하기: 직접 입력한 종목의 부위를 골라 저장하면 설정에 들어가고(다른 설정은 그대로), 다시 열어도 남으며, 고치기·지우기로 처음 상태까지 돌아옵니다')
+def t_parts_assign_flow(env):
+    settings = dict(DEFAULT_SETTINGS, mainType='훌라후프', bodyGoal='lose')
+    recs = unk_recs()
+    page = env.new_page(db={'logs/' + UID: make_doc(recs, [], settings)}, viewport=(390, 1800))
+    page.evaluate("plGoTab('stats')")
+    page.wait_for_timeout(120)
+    first = read_parts(page)
+    eq(first['unk'], ['덤벨 컬'], '처음에는 부위를 모르는 종목')
+    eq(rows_of(first), [('가슴', '0/2일 · 0세트'), ('어깨', '0/2일 · 0세트'), ('팔', '0/2일 · 0세트'),
+                        ('코어', '0/2일 · 0세트'), ('하체', '1/2일 · 3세트'), ('등', '0/2일 · 0세트')], '처음 값(스쿼트만 셈)')
+    page.evaluate("window.__fake.resetLog()")
+    # ① 열기: 제목·안내·칩 12개(주로 6 + 거드는 6), 지우기 단추는 숨김, 포커스는 화면 안으로
+    page.click('#pl-str-parts .parts-unk-list li button')
+    s = sheet_state(page)
+    eq((s['open'], s['name'], s['main'], s['help'], s['chips'], s['delHidden']), (True, '덤벨 컬', [], [], 12, True), '처음 열었을 때')
+    page.wait_for_function("document.getElementById('pl-parts-overlay').contains(document.activeElement)")
+    # ② 주로 쓰는 부위 없이 저장하면 안내만 하고 서버에는 쓰지 않아요
+    page.click('#pl-parts-overlay .btn-primary')
+    s = sheet_state(page)
+    eq(s['err'], '주로 쓰는 부위를 하나 이상 골라 주세요', '안내 글')
+    check(s['open'], '안내만 하고 화면은 그대로 열려 있어야 합니다')
+    eq(writes(page), 0, '서버에 쓴 횟수')
+    eq(page.evaluate("PL_PENDING.length"), 0, '쌓인 변경')
+    # ③ 고르기: 같은 부위는 '주로'와 '거드는'에 함께 들 수 없어요(나중에 누른 쪽으로 옮겨 가요)
+    page.click('#pl-parts-help [data-part="어깨"]')
+    s = sheet_state(page); eq((s['main'], s['help']), ([], ['어깨']), '거드는 부위에 어깨')
+    page.click('#pl-parts-main [data-part="어깨"]')
+    s = sheet_state(page); eq((s['main'], s['help']), (['어깨'], []), '어깨를 주로 쓰는 쪽으로 누르면 옮겨 가야 합니다')
+    page.click('#pl-parts-main [data-part="팔"]')
+    s = sheet_state(page); eq((s['main'], s['help']), (['어깨', '팔'], []), '주로 쓰는 부위는 화면 순서대로')
+    page.click('#pl-parts-help [data-part="어깨"]')
+    s = sheet_state(page); eq((s['main'], s['help'], s['err']), (['팔'], ['어깨'], ''), '다시 거드는 쪽으로 옮기고, 안내는 사라져야 합니다')
+    eq(page.evaluate("({p: document.activeElement.dataset.part, g: document.activeElement.parentElement.id})"), {'p': '어깨', 'g': 'pl-parts-help'}, '다시 그려도 누르던 단추에 포커스가 남아야 합니다')
+    # ④ 저장 → 서버 설정에 strParts 만 더해지고 다른 설정·기록은 그대로
+    page.click('#pl-parts-overlay .btn-primary')
+    settle(page)
+    page.wait_for_timeout(100)
+    check(not overlay_open(page, 'pl-parts-overlay'), '저장하면 화면이 닫혀야 합니다')
+    sv = server(page)
+    eq(sv['settings'].get('strParts'), [{'name': '덤벨 컬', 'main': ['팔'], 'help': ['어깨']}], '서버 설정의 strParts')
+    eq({k: v for k, v in sv['settings'].items() if k != 'strParts'}, settings, '다른 설정은 그대로여야 합니다')
+    eq(sorted(w['id'] for w in sv['workouts']), sorted(x['id'] for x in recs), '기록은 그대로여야 합니다')
+    eq(writes(page), 1, '서버에 쓴 횟수')
+    check('덤벨 컬의 부위를 저장했어요' in toast_text(page), '저장 안내: ' + toast_text(page))
+    r = read_parts(page)
+    saved_rows = [('가슴', '0/2일 · 0세트'), ('어깨', '2/2일 · 2.5세트 ✓'), ('팔', '2/2일 · 5세트 ✓'), ('코어', '0/2일 · 0세트'), ('하체', '1/2일 · 3세트'), ('등', '0/2일 · 0세트')]
+    eq(rows_of(r), saved_rows, '정한 부위로 다시 센 값(주로 팔 1세트당 1점, 거드는 어깨 0.5점)')
+    eq(r['unk'], [], '더는 "몰라서 뺀 종목"이 아니어야 합니다')
+    check(page.locator('#pl-str-parts .parts-unk').count() == 0, '안내 덩어리가 남았습니다')
+    eq(r['foot'], ['아직 쓰지 않은 부위: 가슴, 코어, 등'], '안 쓴 부위 줄')
+    check(len(r['mine']) == 1 and r['mine'][0].startswith('덤벨 컬 주로 팔 · 거드는 부위 어깨'), '"내가 정한 종목"에 나와야 합니다: ' + str(r['mine']))
+    # ⑤ 다시 열어도 남아 있어요
+    page.reload()
+    wait_ready(page)
+    page.evaluate("plGoTab('stats')")
+    page.wait_for_timeout(120)
+    r2 = read_parts(page)
+    eq((rows_of(r2), r2['unk'], r2['mine']), (saved_rows, [], r['mine']), '다시 열어도 같은 값')
+    # ⑥ 고치기: 같은 종목을 고치면 하나만 남아요
+    page.evaluate("window.__fake.resetLog()")
+    page.click('#pl-str-parts .parts-how > summary')
+    page.click('#pl-str-parts .parts-mine li button')
+    s = sheet_state(page)
+    eq((s['open'], s['name'], s['main'], s['help'], s['delHidden']), (True, '덤벨 컬', ['팔'], ['어깨'], False), '고치기로 열었을 때(저장된 값·지우기 단추)')
+    page.click('#pl-parts-main [data-part="팔"]')
+    page.click('#pl-parts-main [data-part="코어"]')
+    page.click('#pl-parts-overlay .btn-primary')
+    settle(page)
+    eq(server(page)['settings'].get('strParts'), [{'name': '덤벨 컬', 'main': ['코어'], 'help': ['어깨']}], '고친 뒤 서버 목록(중복 없음)')
+    r = read_parts(page)
+    eq(rows_of(r)[1:4] + rows_of(r)[5:], [('어깨', '2/2일 · 2.5세트 ✓'), ('팔', '0/2일 · 0세트'), ('코어', '2/2일 · 5세트 ✓'), ('등', '0/2일 · 0세트')], '고친 부위로 다시 센 값')
+    check(r['howOpen'], '다시 그려도 펼친 계산 기준은 그대로여야 합니다')
+    # ⑦ 지우기 → 처음 화면으로 돌아와요
+    page.click('#pl-str-parts .parts-mine li button')
+    check(not sheet_state(page)['delHidden'], '고치기로 열면 지우기 단추가 보여야 합니다')
+    page.click('#pl-parts-del')
+    settle(page)
+    sv = server(page)
+    eq(sv['settings'].get('strParts'), [], '지운 뒤 서버 목록')
+    eq({k: v for k, v in sv['settings'].items() if k != 'strParts'}, settings, '지운 뒤에도 다른 설정은 그대로여야 합니다')
+    check('정한 부위를 지웠어요' in toast_text(page), '지움 안내: ' + toast_text(page))
+    r = read_parts(page)
+    eq((rows_of(r), r['unk'], r['mine']), (rows_of(first), ['덤벨 컬'], []), '지우면 처음 화면과 같아야 합니다(되돌리기)')
+    no_errors(page, '부위 정하기')
+    page.context.close()
+
+
+@test('부위 정하기 저장: 같은 변경을 두 번 적용해도 결과가 같고(지우기는 되돌리기), 다른 기기가 그사이 바꾼 설정·기록은 지우지 않습니다')
+def t_parts_op_merge(env):
+    settings = dict(DEFAULT_SETTINGS, bodyGoal='lose')
+    page = env.new_page(db={'logs/' + UID: make_doc(unk_recs(), [], settings)}, viewport=(390, 1800))
+    res = page.evaluate("""() => {
+      const op = {t:'settings', value:{strParts:[{name:'덤벨 컬', main:['팔'], help:['어깨']}]}};
+      const undo = {t:'settings', value:{strParts:[]}};
+      const mk = () => ({ workouts: JSON.parse(JSON.stringify(PL_ALL)), bodyLogs: JSON.parse(JSON.stringify(PL_BODYLOGS)), settings: JSON.parse(JSON.stringify(PL_SETTINGS)) });
+      const a = mk(); const start = JSON.stringify(a);
+      plApplyOp(a, op); const once = JSON.stringify(a);
+      plApplyOp(a, op); const twice = JSON.stringify(a);
+      plApplyOp(a, undo); const undone = JSON.stringify(a);
+      plApplyOp(a, undo); const undone2 = JSON.stringify(a);
+      const st = JSON.parse(start), un = JSON.parse(undone);
+      const rest = s => JSON.stringify(Object.assign({}, s, { strParts: undefined }));
+      return { valid: plValidOp(op), validUndo: plValidOp(undo), changed: once !== start, same: once === twice, undoSame: undone === undone2,
+               strParts: JSON.parse(once).settings.strParts, undoneParts: un.settings.strParts,
+               restSame: rest(un.settings) === rest(st.settings), workoutsSame: JSON.stringify(un.workouts) === JSON.stringify(st.workouts),
+               bodySame: JSON.stringify(un.bodyLogs) === JSON.stringify(st.bodyLogs) };
+    }""")
+    check(res['valid'] and res['validUndo'], 'plValidOp 가 올바른 변경을 거절했습니다')
+    check(res['changed'], '변경이 아무 일도 하지 않았습니다(시험 자료 확인 필요)')
+    check(res['same'], '같은 변경을 두 번 적용하면 결과가 달라집니다')
+    check(res['undoSame'], '지우는 변경을 두 번 적용하면 결과가 달라집니다')
+    eq(res['strParts'], [{'name': '덤벨 컬', 'main': ['팔'], 'help': ['어깨']}], '적용한 목록')
+    eq(res['undoneParts'], [], '지운 목록')
+    check(res['restSame'] and res['workoutsSame'] and res['bodySame'], '지우면 다른 설정·기록까지 원래와 같아야 합니다(되돌리기)')
+    # 다른 기기가 그사이에 바꾼 나이·몸무게 목표·기록이 있어도 서버의 최신 내용 위에 strParts 만 더해져야 해요
+    doc = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+    s2 = json.loads(doc['settingsJson']); s2['age'] = 51; s2['bodyGoal'] = 'gain'
+    other = blank('w_1700000100999_other', iso(today_kst()), '걷기', 25)
+    doc['settingsJson'] = compact_json(s2)
+    doc['workoutsJson'] = compact_json(json.loads(doc['workoutsJson']) + [other])
+    page.evaluate("(d)=>window.__fake.setDoc('logs/test-uid', d)", doc)
+    page.evaluate("plGoTab('stats')")
+    page.wait_for_timeout(120)
+    page.click('#pl-str-parts .parts-unk-list li button')
+    page.click('#pl-parts-main [data-part="팔"]')
+    page.click('#pl-parts-overlay .btn-primary')
+    settle(page)
+    sv = server(page)
+    eq((sv['settings'].get('age'), sv['settings'].get('bodyGoal')), (51, 'gain'), '다른 기기가 바꾼 설정이 되돌아가면 안 됩니다')
+    eq(sv['settings'].get('strParts'), [{'name': '덤벨 컬', 'main': ['팔'], 'help': []}], '서버 설정의 strParts')
+    check(any(w['id'] == other['id'] for w in sv['workouts']), '다른 기기가 더한 기록이 사라졌습니다')
+    no_errors(page, '부위 정하기 저장(서버 합치기)')
+    page.context.close()
+
+
+@test('부위 정하기 저장: 예전 버전 앱(되돌리기)이 열어도 오류가 없고, 예전 앱이 설정을 저장해도 정해 둔 부위는 지워지지 않습니다')
+def t_parts_old_app_keeps_strparts(env):
+    old = env.old_root()
+    if old is None:
+        print('      (건너뜀) git 기록에서 예전 버전을 꺼내지 못했습니다: ' + OLD_COMMIT)
+        return
+    mine = [{'name': '덤벨 컬', 'main': ['팔'], 'help': ['어깨']}]
+    doc = make_doc(unk_recs() + make_records(20), make_body(20), dict(DEFAULT_SETTINGS, strParts=mine))
+    # 새 앱: 정해 둔 부위로 센 값
+    p_new = env.new_page(db={'logs/' + UID: doc}, viewport=(390, 1800))
+    p_new.evaluate("plGoTab('stats')")
+    p_new.wait_for_timeout(120)
+    r = read_parts(p_new)
+    check('덤벨 컬' not in r['unk'] and len(r['mine']) == 1, '새 앱이 정해 둔 부위를 읽어야 합니다: ' + str(r['mine']))
+    no_errors(p_new, '새 앱')
+    # 예전 앱: 정해 둔 부위가 든 문서를 열어 네 화면을 다 봐도 오류가 없어요
+    p_old = env.new_page(db={'logs/' + UID: doc}, root=old)
+    for tab in ('history', 'stats', 'today'):
+        p_old.evaluate(f"plGoTab('{tab}')")
+    no_errors(p_old, '예전 앱(정해 둔 부위가 든 문서)')
+    # 예전 앱이 설정 화면에서 저장해도(나이만 바꿈) strParts 는 서버에 남아야 해요
+    p_old.evaluate("plOpenSettings()")
+    p_old.fill('#s-age', '41')
+    p_old.evaluate("plSaveSettings()")
+    settle(p_old)
+    sv = server(p_old)
+    eq(sv['settings'].get('age'), 41, '예전 앱이 저장한 나이')
+    eq(sv['settings'].get('strParts'), mine, '예전 앱이 저장한 뒤에도 정해 둔 부위가 남아 있어야 합니다')
+    no_errors(p_old, '예전 앱(설정 저장)')
+    # 그 문서를 새 앱으로 다시 열면 같은 값이에요
+    doc2 = p_old.evaluate("window.__fake.getDoc('logs/test-uid')")
+    p_new2 = env.new_page(db={'logs/' + UID: doc2}, viewport=(390, 1800))
+    p_new2.evaluate("plGoTab('stats')")
+    p_new2.wait_for_timeout(120)
+    eq(read_parts(p_new2)['rows'], r['rows'], '예전 앱을 거친 뒤 새 앱의 값')
+    no_errors(p_new2, '새 앱(예전 앱을 거친 문서)')
+
+
+@test('부위 정하기: 둘러보기 중에는 저장·지우기가 막히고, 불러오기에 실패한 동안에는 서버 목록을 덮어쓰지 않으며, 30개를 넘기지 않습니다')
+def t_parts_assign_guards(env):
+    # ① 둘러보기: 막고 안내, 서버·이 기기에 아무것도 쓰지 않아요(보기 방식도 저장 안 함)
+    page = enter_demo(env)
+    keys_before = page.evaluate(LS_KEYS)
+    page.evaluate("PL_PARTS_UNK = ['덤벨 컬']; plOpenPartsEdit('u', 0); plPartsEditToggle('main', '팔')")
+    page.evaluate("async () => { await plSavePartsEdit(); }")
+    check('저장하지 않아요' in toast_text(page), '둘러보기에서 저장을 막았다는 안내가 없습니다: ' + toast_text(page))
+    page.evaluate("document.getElementById('pl-toast').textContent = ''")
+    page.evaluate("PL_PARTS_EDIT = {name:'덤벨 컬', main:['팔'], help:[], saved:true}")
+    page.evaluate("async () => { await plDeletePartsEdit(); }")
+    check('저장하지 않아요' in toast_text(page), '둘러보기에서 지우기를 막았다는 안내가 없습니다(저장 쪽 막기만으로 끝나면 안 됩니다): ' + toast_text(page))
+    page.evaluate("plSetPartsView('radar')")
+    eq((writes(page), page.evaluate("PL_PENDING.length"), page.evaluate("PL_SETTINGS.strParts || null")), (0, 0, None), '서버 쓰기·쌓인 변경·설정')
+    eq(page.evaluate(LS_KEYS), keys_before, '이 기기 저장소의 키(보기 방식도 저장하면 안 됩니다)')
+    no_errors(page, '둘러보기')
+    page.context.close()
+    # ② 불러오기에 실패한 동안: 화면의 '직접 정한 종목'이 비어 있어서 저장하면 서버 목록을 덮어써요 → 막아요
+    server_list = [{'name': '케틀벨 스윙', 'main': ['하체'], 'help': ['코어']}]
+    db = {'logs/' + UID: make_doc(unk_recs(), [], dict(DEFAULT_SETTINGS, strParts=server_list))}
+    page = env.new_page(db=db)
+    before = page.evaluate("window.__fake.getDoc('logs/test-uid')")
+    page.evaluate("window.__fake.resetLog(); window.__fake.failNext('get', 'unavailable', 1)")
+    page.evaluate("plLoad()")
+    page.wait_for_function("PL_LOAD_FAILED===true")
+    page.evaluate("PL_PARTS_EDIT = {name:'덤벨 컬', main:['팔'], help:[], saved:false}")
+    page.evaluate("async () => { await plSavePartsEdit(); }")
+    check('불러오지 못해서' in toast_text(page), '불러오기 실패 중 저장을 막았다는 안내가 없습니다: ' + toast_text(page))
+    page.evaluate("PL_PARTS_EDIT = {name:'케틀벨 스윙', main:['하체'], help:['코어'], saved:true}")
+    page.evaluate("async () => { await plDeletePartsEdit(); }")
+    page.wait_for_timeout(300)
+    eq(writes(page), 0, '불러오기 실패 중 서버에 쓴 횟수')
+    eq(page.evaluate("window.__fake.getDoc('logs/test-uid')"), before, '서버 문서')
+    eq(page.evaluate("PL_PENDING.length"), 0, '쌓인 변경')
+    page.errors = [e for e in page.errors if 'load failed' not in e]
+    no_errors(page, '불러오기 실패')
+    page.context.close()
+    # ③ 30개 한도: 31번째는 저장하지 않고 안내, 이미 있는 종목을 고치는 것은 30개여도 돼요
+    full = [{'name': 'X%02d' % i, 'main': ['팔'], 'help': []} for i in range(1, 31)]
+    page = env.new_page(db={'logs/' + UID: make_doc(unk_recs(), [], dict(DEFAULT_SETTINGS, strParts=full))}, viewport=(390, 1800))
+    page.evaluate("plGoTab('stats')")
+    page.wait_for_timeout(120)
+    page.evaluate("window.__fake.resetLog()")
+    page.click('#pl-str-parts .parts-unk-list li button')
+    page.click('#pl-parts-main [data-part="팔"]')
+    page.click('#pl-parts-overlay .btn-primary')
+    page.wait_for_timeout(200)
+    check('30개까지' in toast_text(page), '한도 안내: ' + toast_text(page))
+    check(overlay_open(page, 'pl-parts-overlay'), '한도에 걸리면 화면은 열려 있어야 합니다(고른 것을 잃지 않게)')
+    eq((writes(page), page.evaluate("PL_PENDING.length")), (0, 0), '한도에 걸린 저장은 서버로 나가면 안 됩니다')
+    page.click('#pl-parts-overlay .ov-close')
+    page.click('#pl-str-parts .parts-how > summary')
+    page.click('#pl-str-parts .parts-mine li:first-child button')
+    eq(sheet_state(page)['name'], 'X01', '고치려는 종목')
+    page.click('#pl-parts-main [data-part="코어"]')
+    page.click('#pl-parts-main [data-part="팔"]')
+    page.click('#pl-parts-overlay .btn-primary')
+    settle(page)
+    lst = server(page)['settings']['strParts']
+    eq(len(lst), 30, '고친 뒤에도 30개')
+    eq([x for x in lst if x['name'] == 'X01'], [{'name': 'X01', 'main': ['코어'], 'help': []}], '고친 종목')
+    no_errors(page, '30개 한도')
+    page.context.close()
+
+
+@test('직접 정한 부위 목록: 서버에 이상한 값이 들어 있어도 걸러서 쓰고, 글자는 그대로 보여 주며, 표에 있는 이름도 내가 정한 쪽이 먼저입니다')
+def t_parts_clean_garbage(env):
+    html_name = '<img src=x onerror="window.__xss=1">'
+    junk = [None, 7, 'x', [], {}, {'name': ''}, {'name': '   ', 'main': ['팔']}, {'name': 'A', 'main': []}, {'name': 'A', 'main': ['목']},
+            {'name': 'B1', 'main': ['팔', '팔', '없는부위'], 'help': ['팔', '어깨', '어깨', 7]},
+            {'name': ' b 1 ', 'main': ['가슴']},                                      # B1과 같은 이름(띄어쓰기·대소문자 차이) → 뒤의 것은 버림
+            {'name': '__proto__', 'main': ['코어']}, {'name': 'constructor', 'main': ['등']},
+            {'name': html_name, 'main': ['하체'], 'help': 'not-a-list'},
+            {'name': 'Z' * 100, 'main': ['등'], 'help': None}]
+    recs = [str_rec(2, [('__proto__', [10, 10], '회'), ('constructor', [10], '회'), (html_name, [5], '회'), ('스쿼트', [20, 20], '회')])]
+    page = parts_page(env, recs, settings=dict(DEFAULT_SETTINGS, strParts=junk))
+    res = page.evaluate("""(junk) => {
+      const bad = [null, 7, 'x', {}, { length: 3 }, true, 'abc'].map(v => plCleanStrParts(v).length);
+      const many = []; for(let i=0;i<40;i++) many.push({ name:'N'+i, main:['팔'] });
+      return { cleaned: plCleanStrParts(junk), bad, many: plCleanStrParts(many).map(x => x.name), custom: plStrPartsOf('스쿼트') };
+    }""", junk)
+    eq(res['cleaned'], [{'name': 'B1', 'main': ['팔'], 'help': ['어깨']}, {'name': '__proto__', 'main': ['코어'], 'help': []},
+                        {'name': 'constructor', 'main': ['등'], 'help': []}, {'name': html_name, 'main': ['하체'], 'help': []},
+                        {'name': 'Z' * 60, 'main': ['등'], 'help': []}], '걸러 낸 목록(이름은 60자까지, 겹치는 부위는 주로 쪽만)')
+    eq(res['bad'], [0] * 7, '목록이 아닌 값은 빈 목록으로')
+    eq(res['many'], ['N%d' % i for i in range(30)], '30개까지만')
+    # 화면: 이상한 값이 있어도 오류 없이 그려지고, 이름은 글자 그대로 보입니다
+    page.wait_for_timeout(120)
+    r = read_parts(page)
+    eq(r['unk'], [], '정해 둔 이름(__proto__·constructor·HTML)은 모르는 종목이 아니어야 합니다')
+    eq([(x['part'], x['val']) for x in r['rows'] if x['part'] in ('코어', '등', '하체')], [('코어', '1/2일 · 2세트'), ('하체', '1/2일 · 3세트'), ('등', '1/2일 · 1세트')], '정해 둔 부위로 센 값(스쿼트 2세트 + HTML 이름 1세트 = 하체 3, 모두 같은 날이라 1일)')
+    check(any(html_name in m for m in r['mine']), '내가 정한 종목에 글자 그대로 나와야 합니다: ' + str(r['mine']))
+    eq(r['imgs'], 0, '칸 안에 그림 요소가 생기면 안 됩니다')
+    eq(page.evaluate("document.querySelectorAll('#pl-str-parts [onerror]').length"), 0, 'onerror 속성이 생기면 안 됩니다')
+    eq(page.evaluate("window.__xss"), None, '이름 속 코드가 실행되면 안 됩니다')
+    # 표에 있는 이름도 내가 정한 것이 먼저(서버에 그렇게 들어 있다면): 스쿼트를 코어로 정한 사람
+    page.evaluate("PL_SETTINGS.strParts = [{name:'스쿼트', main:['코어'], help:[]}]")
+    info = page.evaluate("plStrPartsOf('스쿼트')")
+    eq((info['main'], info['custom']), (['코어'], True), '내가 정한 종목이 표보다 먼저')
+    info = page.evaluate("plStrPartsOf('런지')")
+    eq((info['main'], info.get('custom')), (['하체'], None), '정하지 않은 종목은 표대로')
+    no_errors(page, '이상한 strParts')
+    page.context.close()
+
+
+@test('6각형 보기: 막대와 같은 값을 꼭짓점 거리로 그리고, 보기 방식은 이 기기에만 저장하며, 눌러도 펼친 계산 기준·포커스가 유지됩니다')
+def t_parts_radar(env):
+    recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]), str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
+            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회')])]
+    page = parts_page(env, recs)
+    bars = read_parts(page)
+    eq(bars['view'], 'bars', '처음 보기 방식')
+    eq(rows_of(bars), [('가슴', '2/2일 · 6세트 ✓'), ('어깨', '2/2일 · 3세트 ✓'), ('팔', '2/2일 · 3세트 ✓'), ('코어', '1/2일 · 3세트'), ('하체', '1/2일 · 4세트'), ('등', '0/2일 · 0세트')], '막대 값')
+    btns = page.evaluate("Array.from(document.querySelectorAll('#pl-str-parts .parts-view button')).map(b => [b.textContent.trim(), b.dataset.view, b.getAttribute('aria-pressed'), b.classList.contains('sel')])")
+    eq(btns, [['막대', 'bars', 'true', True], ['6각형', 'radar', 'false', False]], '보기 방식 단추(누른 것 표시)')
+    eq(page.evaluate("localStorage.getItem('pl-parts-view')"), None, '보기만 해서는 저장하지 않습니다')
+    # 계산 기준을 펼쳐 두고 6각형으로
+    page.click('.parts-how > summary')
+    page.click('#pl-str-parts button[data-view="radar"]')
+    r = read_parts(page)
+    eq((r['view'], r['radar'], len(r['rows'])), ('radar', True, 0), '6각형으로 바뀌고 막대는 사라집니다')
+    check(r['howOpen'], '보기 방식을 바꿔도 펼친 계산 기준은 그대로여야 합니다')
+    eq(page.evaluate("({v: document.activeElement.dataset.view, p: document.activeElement.getAttribute('aria-pressed')})"), {'v': 'radar', 'p': 'true'}, '눌렀던 단추에 포커스가 남아야 합니다')
+    eq(page.evaluate("localStorage.getItem('pl-parts-view')"), 'radar', '이 기기에 저장')
+    eq((writes(page), page.evaluate("PL_PENDING.length")), (0, 0), '서버에는 아무것도 보내지 않습니다')
+    check('바깥 테두리는 부위마다 주 2일' in r['sub'], '6각형에서는 안내 글이 "바깥 테두리"여야 합니다: ' + r['sub'])
+    # 모양: 꼭짓점 거리 = 쓴 날 ÷ 주 2일(최대 1), 순서·방향은 위에서 시계 방향(가슴·어깨·팔·코어·하체·등)
+    g = page.evaluate("""()=>{
+      const f = ([x, y]) => ({ r: Math.hypot(x - 43.3, y - 50) / 50, a: Math.round(Math.atan2(y - 50, x - 43.3) * 180 / Math.PI) });
+      const pts = el => el.getAttribute('points').trim().split(/\\s+/).map(s => s.split(',').map(Number));
+      const rings = Array.from(document.querySelectorAll('#pl-str-parts .pr-ring')).map(e => pts(e).map(f));
+      return { area: pts(document.querySelector('#pl-str-parts .pr-area')).map(f),
+               dots: Array.from(document.querySelectorAll('#pl-str-parts .pr-dot')).map(c => f([Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))])),
+               outer: rings[0], inner: rings[1], nRings: rings.length, texts: document.querySelectorAll('#pl-str-parts svg text').length,
+               svgHidden: document.querySelector('#pl-str-parts .pr-svg').getAttribute('aria-hidden') };
+    }""")
+    want_r, want_a = [1, 1, 1, 0.5, 0.5, 0], [-90, -30, 30, 90, 150, -150]
+    for name, pts_ in (('값 다각형', g['area']), ('점', g['dots'])):
+        for k, p in enumerate(pts_):
+            check(abs(p['r'] - want_r[k]) < 0.01, f'{name} {["가슴","어깨","팔","코어","하체","등"][k]}의 꼭짓점 거리가 {p["r"]:.3f}, 기대 {want_r[k]}')
+            if want_r[k] > 0:
+                check(abs(p['a'] - want_a[k]) <= 1, f'{name} {k}번 꼭짓점 방향이 {p["a"]}°, 기대 {want_a[k]}°')
+    eq(g['nRings'], 2, '기준 테두리 수(바깥 = 주 2일, 안쪽 = 1일)')
+    check(all(abs(p['r'] - 1) < 0.01 for p in g['outer']) and all(abs(p['r'] - 0.5) < 0.01 for p in g['inner']), '바깥 테두리는 1, 안쪽은 0.5 거리여야 합니다')
+    eq((g['texts'], g['svgHidden']), (0, 'true'), '그림 안에 글자(SVG text)를 두지 않고, 그림은 화면 읽기에서 숨깁니다')
+    # 이름·값 글자는 HTML, 값은 막대와 같아요
+    lbls = page.evaluate("Array.from(document.querySelectorAll('#pl-str-parts .pr-lbl')).map(l => [l.querySelector('b').textContent, l.querySelector('.nb').textContent.replace(/\\s+/g, ' ').trim()])")
+    eq(lbls, [['가슴', '2/2일 ✓'], ['어깨', '2/2일 ✓'], ['팔', '2/2일 ✓'], ['코어', '1/2일'], ['하체', '1/2일'], ['등', '0/2일']], '꼭짓점 이름·값')
+    say = page.evaluate("document.querySelector('#pl-str-parts .parts-radar').getAttribute('aria-label')")
+    for x in bars['rows']:
+        check(x['say'] in say, f'6각형 설명 글에 "{x["say"]}"가 있어야 합니다(막대의 화면 읽기 문장과 같은 말)')
+    check('바깥 테두리는 주 2일' in say and page.evaluate("document.querySelector('#pl-str-parts .parts-radar').getAttribute('role')") == 'img', '그림 설명(role=img)에 기준이 적혀 있어야 합니다')
+    for w_ in PARTS_BANNED:
+        check(w_ not in r['text'], f'판단하는 말("{w_}")을 쓰면 안 됩니다')
+    # 각 이름표는 자기 꼭짓점에 가장 가까워요
+    near = page.evaluate("""()=>{
+      const svg = document.querySelector('#pl-str-parts .pr-svg'), ctm = svg.getScreenCTM();
+      const verts = Array.from(document.querySelectorAll('#pl-str-parts .pr-ring'))[0].getAttribute('points').trim().split(/\\s+/).map(s => { const [x, y] = s.split(',').map(Number); const p = svg.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(ctm); return [q.x, q.y]; });
+      return Array.from(document.querySelectorAll('#pl-str-parts .pr-lbl')).map(l => { const b = l.getBoundingClientRect(), c = [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
+        const d = verts.map(v => Math.hypot(v[0] - c[0], v[1] - c[1])); return d.indexOf(Math.min(...d)); });
+    }""")
+    eq(near, [0, 1, 2, 3, 4, 5], '이름표가 가장 가까운 꼭짓점(번호)')
+    # 다시 열어도 6각형, 이상한 저장값은 막대로(읽기만 하고 고쳐 쓰지 않음), 막대로 돌아가면 저장값도 바뀜
+    page.reload(); wait_ready(page); page.evaluate("plGoTab('stats')"); page.wait_for_timeout(120)
+    eq(read_parts(page)['view'], 'radar', '다시 열어도 고른 보기 방식')
+    page.click('#pl-str-parts button[data-view="bars"]')
+    eq((read_parts(page)['view'], page.evaluate("localStorage.getItem('pl-parts-view')")), ('bars', 'bars'), '막대로 돌아가면 저장값도 막대')
+    page.evaluate("localStorage.setItem('pl-parts-view', 'junk<script>')")
+    page.reload(); wait_ready(page); page.evaluate("plGoTab('stats')"); page.wait_for_timeout(120)
+    eq((read_parts(page)['view'], page.evaluate("localStorage.getItem('pl-parts-view')")), ('bars', 'junk<script>'), '이상한 저장값은 막대로 보이고, 읽기만 합니다')
+    # 저장소를 못 쓰는 브라우저에서도 동작(저장만 건너뜀)
+    page.evaluate("()=>{ Storage.prototype.setItem = function(){ throw new Error('quota') }; }")
+    page.click('#pl-str-parts button[data-view="radar"]')
+    eq(read_parts(page)['view'], 'radar', '저장이 막혀도 보기는 바뀝니다')
+    no_errors(page, '6각형 보기')
+    page.context.close()
+
+
+@test('6각형·부위 정하기·직접 정한 종목 줄: 폭 390·375·320, 어두운 화면, 큰 글자에서 글자가 겹치거나 넘치지 않고 누르는 곳이 44px 이상입니다')
+def t_parts_layout_radar_sheet(env):
+    long_nm = '가짜로 아주 길게 지어 본 직접 입력 종목 이름입니다'
+    recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]), str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
+            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회'), (long_nm, [5, 5], '회'), ('덤벨 컬', [5], '회')])]
+    settings = dict(DEFAULT_SETTINGS, strParts=[{'name': '내가 아주 길게 정해 본 종목 이름입니다', 'main': ['가슴', '어깨'], 'help': ['팔', '코어', '등']}])
+    geo = """()=>{
+      const card = document.querySelector('#pl-str-parts .chart-card'), c = card.getBoundingClientRect();
+      const inter = (a, b) => a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
+      const bad = [], L = Array.from(document.querySelectorAll('#pl-str-parts .pr-lbl')), S = document.querySelector('#pl-str-parts .pr-svg');
+      const sr = S ? S.getBoundingClientRect() : null;
+      L.forEach((a, i) => {
+        const ra = a.getBoundingClientRect(), nm = a.querySelector('b').textContent;
+        if(ra.left < c.left - 1 || ra.right > c.right + 1) bad.push(nm + ': 카드 밖으로 나갑니다');
+        if(sr && inter(ra, sr)) bad.push(nm + ': 그림과 겹칩니다');
+        L.slice(i + 1).forEach(b => { if(inter(ra, b.getBoundingClientRect())) bad.push(nm + ': ' + b.querySelector('b').textContent + '과 겹칩니다'); });
+        if(a.scrollWidth > a.clientWidth + 1) bad.push(nm + ': 글자가 칸보다 깁니다');
+      });
+      document.querySelectorAll('#pl-str-parts .parts-unk-list li, #pl-str-parts .parts-mine li').forEach(li => {
+        const kids = Array.from(li.children).map(e => e.getBoundingClientRect()), r = li.getBoundingClientRect();
+        if(kids.length > 1 && inter(kids[0], kids[1])) bad.push('줄 안의 이름과 단추가 겹칩니다: ' + li.textContent.slice(0, 12));
+        if(r.left < c.left - 1 || r.right > c.right + 1) bad.push('줄이 카드 밖으로 나갑니다: ' + li.textContent.slice(0, 12));
+      });
+      return { bad, cardOverflow: card.scrollWidth > card.clientWidth + 1, svgW: sr ? sr.width : 0, ratio: sr ? sr.width / sr.height : 0, labels: L.length };
+    }"""
+    for vw, dark, big in ((390, False, None), (375, False, '23px'), (320, False, None), (320, True, '26px'), (390, True, None)):
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        page = parts_page(env, recs, viewport=(vw, 1500), dark=dark, big=big, settings=settings)
+        page.evaluate("plSetPartsView('radar')")
+        page.evaluate("document.querySelector('#pl-str-parts .parts-how').open = true")
+        page.evaluate("document.getElementById('pl-str-parts').scrollIntoView({block:'start'})")
+        page.wait_for_timeout(60)
+        audit(page, '#scr-stats', label + ' 6각형')
+        g = page.evaluate(geo)
+        check(not g['bad'], f'{label}: ' + '; '.join(g['bad'][:4]))
+        check(not g['cardOverflow'], f'{label}: 카드 안에서 가로로 넘칩니다')
+        eq(g['labels'], 6, '6각형 이름표 수')
+        check(g['svgW'] >= 90 and abs(g['ratio'] - 0.866) < 0.02, f'{label}: 6각형 그림이 너무 작거나 찌그러졌습니다 너비 {g["svgW"]:.0f}px 비율 {g["ratio"]:.3f}')
+        shot(page, f'parts-radar-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        page.evaluate("plSetPartsView('bars')")
+        page.evaluate("document.getElementById('pl-str-parts').scrollIntoView({block:'start'})")
+        audit(page, '#scr-stats', label + ' 막대')
+        g = page.evaluate(geo)
+        eq(g['labels'], 0, '막대 보기에는 6각형 이름표가 없어야 합니다')
+        check(not g['bad'] and not g['cardOverflow'], f'{label} 막대: ' + '; '.join(g['bad'][:4]))
+        # 부위 정하기 화면
+        page.click('#pl-str-parts .parts-unk-list li:first-child button')
+        page.wait_for_timeout(60)
+        audit(page, '#pl-parts-overlay', label + ' 부위 정하기')
+        sg = page.evaluate("""()=>{
+          const o = document.getElementById('pl-parts-overlay'), n = document.getElementById('pl-parts-name'), bad = [];
+          if(o.scrollWidth > o.clientWidth + 1) bad.push('화면이 가로로 넘칩니다');
+          if(n.scrollWidth > n.clientWidth + 1) bad.push('종목 이름이 칸보다 깁니다');
+          document.querySelectorAll('#pl-parts-main .chip, #pl-parts-help .chip').forEach(b => { const r = b.getBoundingClientRect(); if(r.height < 43.5 || r.width < 43.5) bad.push(b.textContent + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); if(r.right > window.innerWidth + 1) bad.push(b.textContent + ' 화면 밖'); });
+          const sv = document.querySelector('#pl-parts-overlay .btn-primary').getBoundingClientRect();
+          if(sv.right > window.innerWidth + 1 || sv.left < -1) bad.push('저장 단추가 화면 밖입니다');
+          return bad; }""")
+        check(not sg, f'{label} 부위 정하기: ' + '; '.join(sg[:4]))
+        shot(page, f'parts-sheet-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        page.click('#pl-parts-overlay .ov-close')
+        check(not overlay_open(page, 'pl-parts-overlay'), f'{label}: × 를 누르면 닫혀야 합니다')
         no_errors(page, label)
         page.context.close()
 
