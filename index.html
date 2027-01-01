@@ -648,13 +648,24 @@ svg text{font-variant-numeric:tabular-nums;}
 .str-sum{font-size:var(--fs-2);color:var(--text-dim);}
 .empty-card{background:var(--surface-2);border:1px dashed var(--border);border-radius:var(--r-lg);
   padding:18px 14px;text-align:center;color:var(--text-dim);font-size:var(--fs-2);line-height:1.6;margin-bottom:10px;}
-.sbar-wrap{display:flex;align-items:flex-end;gap:6px;height:100px;margin:10px 0 4px;}
-.sbar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px;}
-.sbar-v{font-size:var(--fs-1);font-weight:700;color:var(--text-dim);font-variant-numeric:tabular-nums;line-height:1;}
-.sbar-fill{width:100%;max-width:30px;border-radius:var(--r-xs) var(--r-xs) 2px 2px;background:var(--purple);min-height:3px;}
-.sbar.best .sbar-fill{background:var(--green);}
-.sbar-dates{display:flex;gap:6px;}
-.sbar-dates span{flex:1;min-width:0;text-align:center;font-size:var(--fs-1);color:var(--text-faint);white-space:nowrap;font-variant-numeric:tabular-nums;}
+/* 종목별 하루 합계(분석 '근력 기록'): 하루가 기둥 하나, 세트 하나가 블록 하나예요. 블록 높이는 횟수에 비례해요(높이는 plBlkChartHTML이 정해요).
+   칸이 좁거나 글자가 커서 숫자가 들어가지 않으면 plBlkFit이 숨기고, 전체 내용은 이름표(role=img)와 아래 글에 있어요. */
+.blk-chart{margin:10px 0 4px;}
+.blk-cols{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;height:calc(104px + var(--fs-1));border-bottom:1px solid var(--border);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.blk-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;border-radius:var(--r-xs);}
+.blk-col.sel{background:var(--surface-2);}
+.blk-tot{font-size:var(--fs-1);font-weight:700;color:var(--text-dim);font-variant-numeric:tabular-nums;line-height:1;margin-bottom:3px;white-space:nowrap;}
+.blk-stack{display:flex;flex-direction:column-reverse;gap:2px;width:100%;}
+.blk{flex:0 0 auto;box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:var(--r-xs);
+  background:var(--purple-l);border:1px solid var(--purple);color:var(--purple-tx);font-size:var(--fs-1);font-weight:700;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap;}
+.blk.nonum > span{visibility:hidden;}
+.blk-dates.ch-xs{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;padding:0;margin:3px 0 0;}
+.str-note{font-size:var(--fs-2);color:var(--text-dim);line-height:1.6;margin:0 0 10px;}
+.resume-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--purple-l);border:1px solid var(--purple);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:14px;}
+.resume-txt{flex:1 1 150px;min-width:0;font-size:var(--fs-2);line-height:1.5;color:var(--text);}
+.resume-txt strong{font-weight:800;}
+.resume-sub{font-size:var(--fs-1);color:var(--text-dim);margin-top:2px;overflow-wrap:anywhere;}
+.resume-card .btn-sm{flex:0 0 auto;white-space:nowrap;margin-left:auto;}   /* 큰 글자에서 글 칸이 150px보다 좁아지면 단추가 아래 줄 오른쪽으로 내려가요 */
 
 /* 체중 가져오기 */
 .sec-btns{display:flex;gap:6px;margin-left:auto;}
@@ -850,6 +861,7 @@ svg text{font-variant-numeric:tabular-nums;}
     </div>
     </div>
     <div id="pl-strength-fields" style="display:none;">
+      <div id="pl-str-resume"></div>
       <div class="sec-label">종목 (눌러서 추가)</div>
       <div class="chip-row" id="pl-str-chips"></div>
       <div class="str-custom" id="pl-str-custom" style="display:none;">
@@ -984,7 +996,7 @@ svg text{font-variant-numeric:tabular-nums;}
       <div><label class="form-lbl" for="s-weekly-min">주간 목표 (분)</label><input class="form-input" type="number" id="s-weekly-min" step="10"></div>
       <div><label class="form-lbl" for="s-monthly-min">월간 운동 시간 (분)</label><input class="form-input" type="number" id="s-monthly-min" step="30"></div>
     </div>
-    <div class="form-group"><label class="form-lbl" for="s-strength-weekly">주간 근력 목표 (회) <span class="lbl-hint">(후프와 따로 세어요)</span></label><input class="form-input" type="number" id="s-strength-weekly" step="1" min="1" max="14"></div>
+    <div class="form-group"><label class="form-lbl" for="s-strength-weekly">주간 근력 목표 (일) <span class="lbl-hint">(운동한 날 수예요 · 후프와 따로 세어요)</span></label><input class="form-input" type="number" id="s-strength-weekly" step="1" min="1" max="14"></div>
     <div class="calc-hint" style="margin-bottom:10px;">목표를 일찍 채우게 되면 여기서 숫자를 올려 보세요. 저장하면 분석 화면에 바로 반영돼요.</div>
     <div class="sec-label">AI 코칭</div>
     <div class="form-group"><label class="form-lbl" for="s-api-key">Claude API 키 <span class="lbl-hint">(선택)</span></label><input class="form-input" type="password" id="s-api-key" placeholder="sk-ant-..." autocomplete="off" autocapitalize="off" spellcheck="false"></div>
@@ -2583,6 +2595,8 @@ function plResetForm(){
   document.getElementById('pl-add-title').textContent = '기록하기';
   document.getElementById('pl-save-btn').textContent = '저장하기';
   document.getElementById('pl-cancel-edit-btn').style.display = 'none';
+  document.getElementById('pl-cancel-edit-btn').textContent = '수정 취소';
+  PL_STR_RESUME = false;
   plSelectedType = null;
   document.querySelectorAll('#pl-type-chips .chip').forEach(function(c){ c.classList.remove('sel'); c.setAttribute('aria-pressed','false'); });
   document.getElementById('f-date').value = plToday();
@@ -2620,8 +2634,10 @@ function plStartEdit(id){
   if(w.type===PL_STRENGTH_T){ plStartEditStrength(w); return; }
   plCloseDetail();
   PL_EDIT_ID = id;
+  PL_STR_RESUME = false;
   document.getElementById('pl-add-title').textContent = '기록 수정';
   document.getElementById('pl-save-btn').textContent = '수정 완료';
+  document.getElementById('pl-cancel-edit-btn').textContent = '수정 취소';
   document.getElementById('pl-cancel-edit-btn').style.display = 'block';
   plSelectType(w.type);
   document.getElementById('f-date').value = w.date;
@@ -2663,13 +2679,14 @@ function plStartEdit(id){
 
 // ── 근력 기록 (팔굽혀펴기·윗몸일으키기 등) ─────────────────────────
 // 기록 하나 = 하루의 근력 운동: { type:'근력', exercises:[{ name, unit:'회'|'초', sets:[20,18,15] }, ...] }
-// 후프(유산소) 시간·연속 기록과 섞이지 않고, 주 N회 목표도 따로 세어요.
+// 후프(유산소) 시간·연속 기록과 섞이지 않고, 주 N일 목표도 따로 세어요(같은 날 여러 번 해도 1일).
 const PL_STR_PRESETS = [
   { name:'팔굽혀펴기', unit:'회' }, { name:'윗몸일으키기', unit:'회' }, { name:'스쿼트', unit:'회' },
   { name:'플랭크', unit:'초' }, { name:'런지', unit:'회' }, { name:'힙 브릿지', unit:'회' },
   { name:'턱걸이', unit:'회' }, { name:'덤벨 로우', unit:'회' }, { name:'슈퍼맨', unit:'회' }      // 등 운동(2027-01-01 추가). 쓰는 부위는 PL_STR_PARTS에도 있어요
 ];
 let PL_STR_DRAFT = [];    // 입력 중인 종목들: [{ name, unit, sets:['20','18',''] }]
+let PL_STR_RESUME = false;  // '오늘 기록에 이어서 쓰기'로 연 상태(제목·단추 글자만 수정과 다르고, 저장은 같은 기록을 덮어써요)
 let PL_STR_CHIPS = [];    // 화면에 보이는 종목 버튼 목록 (직접 입력해 쓴 종목도 다음부터 버튼으로 나와요)
 
 function plSum(arr){ return arr.reduce(function(a,b){ return a+b; }, 0); }
@@ -2718,6 +2735,7 @@ function plRenderStrengthForm(){
   const chipsEl = document.getElementById('pl-str-chips');
   const listEl = document.getElementById('pl-str-list');
   if(!chipsEl || !listEl) return;
+  plRenderStrengthResume();
   PL_STR_CHIPS = plStrChipList();
   chipsEl.innerHTML = PL_STR_CHIPS.map(function(c,i){
     const sel = PL_STR_DRAFT.some(function(d){ return d.name===c.name && d.unit===c.unit; });
@@ -2819,11 +2837,58 @@ function plStartStrength(){
   plSelectType(PL_STRENGTH_T);
 }
 
-function plStartEditStrength(w){
+// 오늘 날짜의 근력 기록들(오래된 것부터). 이어서 쓰기는 가장 마지막 것에 해요.
+function plTodayStrengthRecs(){
+  const t = plToday();
+  return PL_STRENGTH.filter(function(w){ return w.date===t && (w.exercises||[]).length; })
+    .sort(function(a,b){ return String(a.id).localeCompare(String(b.id)); });
+}
+// 기록하기 → 근력 위쪽의 안내 줄: 오늘 근력 기록이 이미 있으면 '이어서 쓰기' 단추를 보여요(수정 중에는 숨겨요).
+function plRenderStrengthResume(){
+  const box = document.getElementById('pl-str-resume');
+  if(!box) return;
+  const recs = PL_EDIT_ID ? [] : plTodayStrengthRecs();
+  if(!recs.length){ box.innerHTML = ''; return; }
+  const w = recs[recs.length-1];
+  const items = (w.exercises||[]).filter(function(e){ return e && plCleanSets(e.sets).length; })
+    .map(function(e){ return plEsc(e.name)+' '+plSum(plCleanSets(e.sets))+plUnitOf(e); });
+  const shown = items.slice(0,3).join(' · ')+(items.length>3 ? ' 외 '+(items.length-3)+'종목' : '');
+  box.innerHTML = '<div class="resume-card">'+
+    '<div class="resume-txt"><strong>오늘 근력 기록이 이미 있어요</strong>'+(recs.length>1 ? ' ('+recs.length+'건 · 가장 마지막 기록에 이어서 써요)' : '')+
+      '<div class="resume-sub">'+shown+'</div></div>'+
+    '<button type="button" class="btn-sm" onclick="plResumeStrength()" aria-label="오늘 근력 기록에 이어서 쓰기">이어서 쓰기</button></div>';
+}
+// '이어서 쓰기': 오늘 기록을 열고(수정과 같은 길), 종목마다 빈 세트 칸을 하나 더해 줘요. 그 전에 화면에 적어 둔 세트·메모는 잃지 않게 그 기록 뒤에 붙여요.
+function plResumeStrength(){
+  const recs = plTodayStrengthRecs();
+  if(!recs.length) return;
+  const w = recs[recs.length-1];
+  plStrSyncDraft();
+  const typed = PL_STR_DRAFT.map(function(d){
+    return { name:d.name, unit:d.unit, sets:d.sets.map(function(x){ return String(x).trim(); }).filter(function(x){ return x!==''; }) };
+  });
+  const typedMemo = document.getElementById('f-str-memo').value.trim();
+  plStartEditStrength(w, true);
+  typed.forEach(function(t){
+    let d = PL_STR_DRAFT.find(function(x){ return x.name===t.name && x.unit===t.unit; });
+    if(!d){ d = { name:t.name, unit:t.unit, sets:[] }; PL_STR_DRAFT.push(d); }
+    t.sets.forEach(function(x){ if(d.sets.length<12) d.sets.push(x); });
+  });
+  PL_STR_DRAFT.forEach(function(d){ if(d.sets.length<12) d.sets.push(''); });       // 이어서 적을 빈 칸(안 적으면 저장할 때 무시해요)
+  if(typedMemo){
+    const m = document.getElementById('f-str-memo');
+    m.value = m.value.trim() ? m.value.trim()+' / '+typedMemo : typedMemo;
+  }
+  plRenderStrengthForm();
+}
+
+function plStartEditStrength(w, resume){
   plCloseDetail();
   PL_EDIT_ID = w.id;
-  document.getElementById('pl-add-title').textContent = '근력 기록 수정';
-  document.getElementById('pl-save-btn').textContent = '수정 완료';
+  PL_STR_RESUME = !!resume;
+  document.getElementById('pl-add-title').textContent = resume ? '근력 기록에 이어서 쓰기' : '근력 기록 수정';
+  document.getElementById('pl-save-btn').textContent = resume ? '저장하기' : '수정 완료';
+  document.getElementById('pl-cancel-edit-btn').textContent = resume ? '이어서 쓰기 취소' : '수정 취소';
   document.getElementById('pl-cancel-edit-btn').style.display = 'block';
   plSelectType(PL_STRENGTH_T);
   document.getElementById('f-date').value = w.date;
@@ -2900,7 +2965,7 @@ async function plSaveStrength(){
   const prs = (PL_LOADED && existingIndex===-1) ? plStrPRs(rec) : [];
   const goalS = PL_SETTINGS.strengthWeekly || 2;
   const weekBefore = plStrengthWeekDays();
-  const wasEdit = !!PL_EDIT_ID;
+  const wasEdit = !!PL_EDIT_ID && !PL_STR_RESUME;
   const flushP = plCommit({ t:'put', rec:rec });
   const weekAfter = plStrengthWeekDays();
   plResetForm();
@@ -2911,7 +2976,7 @@ async function plSaveStrength(){
   const ok = await flushP;
   let msg = ok ? (wasEdit ? '수정했어요' : '저장했어요') : '아직 서버에 저장되지 않았어요. 연결되면 자동으로 저장해요';
   if(ok && prs.length) msg += ' · 🏆 '+prs.join(' / ')+' 신기록!';
-  if(ok && weekBefore<goalS && weekAfter>=goalS) msg += ' · 🎯 이번 주 근력 목표 달성!';
+  if(ok && weekBefore<goalS && weekAfter>=goalS) msg += ' · 🎯 최근 7일 근력 목표 달성!';
   if(ok) plToast(msg);
   else plToastWithAction(msg, '지금 저장', plFlushNow, 6000);
 }
@@ -2983,7 +3048,7 @@ function plStrPartsOf(name){
   return PL_STR_PART_MAP[k] || null;
 }
 
-// 최근 7일(오늘 포함, '이번 주 N/2회'와 같은 기간)의 근력 기록을 부위별로 세어요.
+// 최근 7일(오늘 포함, '최근 7일 중 N일'과 같은 기간)의 근력 기록을 부위별로 세어요.
 // 돌려주는 값: { known(부위를 아는 종목을 한 세트라도 했는가), unknown:[표에도 없고 직접 정하지도 않아 뺀 종목 이름], rows:[{ part, days(쓴 날 수), sets(세트 점수), done(기준 이상) }] }
 // '쓴 날'은 그날 그 부위 점수가 1점 이상인 날이에요(거드는 부위는 2세트 이상 한 날).
 function plStrengthParts(){
@@ -3199,6 +3264,111 @@ async function plCommitStrParts(list, doneMsg){
 }
 
 // ── 분석 탭: 근력 기록 ──────────────────────────────────────────
+// 위: '최근 7일 중 N일 (목표 N일)'·'n월에 N일'. 아래: 종목마다 최근 14일의 하루 합계를 블록 쌓기로 보여요(하루=기둥, 세트=블록).
+// 같은 날 기록은 날짜로 합쳐요 — 한 기록에 세트를 더해도, 그때그때 따로 저장해도 같은 그림이에요(저장 방식은 그대로, 보여 주는 방식만 바뀜).
+const PL_BLK_DAYS = 14;          // 종목별 그래프가 보여 주는 날 수(오늘 포함)
+const PL_BLK_STACK_PX = 100;     // 가장 높은 기둥의 블록 높이 합(px)
+// 저장된 세트 값 중 쓸 수 있는 것(0보다 큰 유한한 수)만 남겨요
+function plCleanSets(sets){
+  return (Array.isArray(sets) ? sets : []).map(Number).filter(function(n){ return isFinite(n) && n>0; });
+}
+// 종목(이름+단위)마다 날짜별 세트를 모아요: { map:{ 키:{ name, unit, days:{ 날짜:[세트…] }, best, last } }, order:[키…] } (최근에 한 종목이 앞)
+function plStrengthDaily(){
+  const map = {}, order = [];
+  PL_STRENGTH.slice().sort(function(a,b){ return a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)); }).forEach(function(w){
+    (w.exercises||[]).forEach(function(e){
+      if(!e) return;
+      const sets = plCleanSets(e.sets);
+      if(!sets.length) return;
+      const unit = plUnitOf(e), k = e.name+'|'+unit;
+      if(!map[k]){ map[k] = { name:String(e.name), unit:unit, days:{}, best:0, last:null }; order.push(k); }
+      const m = map[k];
+      if(!m.days[w.date]) m.days[w.date] = [];
+      sets.forEach(function(s){ m.days[w.date].push(s); });      // 같은 날 기록은 저장한 순서대로 이어 붙여요(세트 순서 = 한 순서)
+      m.best = Math.max(m.best, plMax(sets));
+      m.last = w.date;
+    });
+  });
+  order.sort(function(a,b){ return map[b].last.localeCompare(map[a].last); });
+  return { map:map, order:order };
+}
+// 최근 14일 블록 쌓기. 블록 높이는 횟수(초)에 비례하고, 가장 높은 날도 PL_BLK_STACK_PX 안에 들어와요(블록 하나가 너무 커지지 않게 상한도 있어요).
+// 기간 안에 기록이 하나도 없으면 빈 글자를 돌려줘요.
+function plBlkChartHTML(m){
+  const days = [];
+  for(let i=PL_BLK_DAYS-1;i>=0;i--){ const iso = plToISO(plDaysAgo(i)); days.push({ iso:iso, sets:m.days[iso]||[] }); }
+  if(!days.some(function(d){ return d.sets.length; })) return '';
+  const unit = m.unit;
+  let per = PL_BLK_STACK_PX / (unit==='초' ? 120 : 40);
+  days.forEach(function(d){
+    const tot = plSum(d.sets);
+    if(tot>0) per = Math.min(per, (PL_BLK_STACK_PX-(d.sets.length-1)*2)/tot);
+  });
+  const say = [];
+  let cols = '', dates = '';
+  days.forEach(function(d){
+    const tot = plSum(d.sets);
+    const txt = plDayLabel(d.iso)+': '+(d.sets.length ? d.sets.join(' · ')+unit+' (합계 '+tot+unit+')' : '기록 없음');
+    const blocks = d.sets.map(function(s){
+      return '<div class="blk" style="height:'+Math.max(3, Math.round(s*per))+'px"><span>'+s+'</span></div>';
+    }).join('');
+    cols += '<div class="blk-col" data-say="'+plEsc(txt)+'">'+(tot ? '<span class="blk-tot">'+tot+'</span><div class="blk-stack">'+blocks+'</div>' : '')+'</div>';
+    dates += '<span>'+d.iso.slice(5).replace('-','/')+'</span>';
+    if(d.sets.length) say.push(plDayLabel(d.iso)+' '+tot+unit+'('+d.sets.length+'세트)');
+  });
+  return '<div class="blk-chart" role="img" aria-label="'+plEsc(m.name+', 최근 '+PL_BLK_DAYS+'일 하루 합계. '+say.join(', ')+'. 나머지 날은 기록이 없어요.')+'">'+
+    '<div class="blk-cols" aria-hidden="true" onclick="plBlkPick(event)">'+cols+'</div>'+
+    '<div class="blk-dates ch-xs" aria-hidden="true">'+dates+'</div></div>';
+}
+// 날짜 쪽(가장 가까운 기둥)을 누르면 그날 내용이 아래 글에 나와요. 같은 날을 다시 누르면 처음 글로 돌아가요. 저장하는 것은 없어요.
+function plBlkPick(ev){
+  const cols = ev.currentTarget;
+  const cells = cols.querySelectorAll('.blk-col');
+  const r = cols.getBoundingClientRect();
+  if(!cells.length || !(r.width>0)) return;
+  const i = Math.max(0, Math.min(cells.length-1, Math.floor((ev.clientX-r.left)/r.width*cells.length)));
+  const card = cols.closest('.chart-card');
+  const sum = card ? card.querySelector('.blk-sum') : null;
+  const was = cells[i].classList.contains('sel');
+  Array.prototype.forEach.call(cells, function(c){ c.classList.remove('sel'); });
+  if(!was) cells[i].classList.add('sel');
+  if(sum) sum.textContent = was ? sum.getAttribute('data-def') : cells[i].getAttribute('data-say');
+}
+// 블록 안 숫자가 블록보다 크거나, 기둥 위 합계가 옆 글과 겹치면 그 글자만 숨겨요(칸이 좁거나 글자가 클 때). 내용은 이름표와 아래 글에 모두 있어요.
+// 가장 오른쪽(오늘 쪽) 합계부터 남겨요. 접혀 있거나 안 보이면 폭이 0이라 못 재요(보이게 될 때 plChartFit이 다시 재요).
+function plBlkFit(root){
+  const cols = Array.prototype.slice.call(root.querySelectorAll('.blk-col'));
+  cols.forEach(function(c){
+    const t = c.querySelector('.blk-tot');
+    if(t) t.style.visibility = '';
+    c.querySelectorAll('.blk').forEach(function(b){ b.classList.remove('nonum'); });
+  });
+  if(!cols.length || !(cols[0].getBoundingClientRect().width>0)) return;
+  root.querySelectorAll('.blk').forEach(function(b){
+    const s = b.firstChild;
+    if(s && (s.offsetWidth > b.clientWidth || s.offsetHeight > b.clientHeight)) b.classList.add('nonum');
+  });
+  let limit = Infinity;
+  for(let i=cols.length-1;i>=0;i--){
+    const t = cols[i].querySelector('.blk-tot');
+    if(!t) continue;
+    const r = t.getBoundingClientRect();
+    if(r.right > limit - 2){ t.style.visibility = 'hidden'; continue; }
+    limit = r.left;
+  }
+}
+function plStrengthExerciseCard(m){
+  const unit = m.unit;
+  const lastSets = m.days[m.last];
+  const lastTxt = plDayLabel(m.last)+': '+lastSets.join(' · ')+unit+' (합계 '+plSum(lastSets)+unit+')';
+  const chart = plBlkChartHTML(m);
+  const def = chart ? '최근 '+lastTxt : '최근 '+PL_BLK_DAYS+'일에는 기록이 없어요. 마지막 기록은 '+lastTxt;
+  return '<div class="chart-card">'+
+    '<div class="goal-row" style="margin-bottom:0;"><span style="font-weight:800;color:var(--text);">'+plEsc(m.name)+'</span><span>한 세트 최고 '+m.best+unit+'</span></div>'+
+    chart+
+    '<div class="str-sum blk-sum" style="margin-top:8px;" data-def="'+plEsc(def)+'">'+plEsc(def)+'</div>'+
+  '</div>';
+}
 function plRenderStrengthStats(){
   const wrap = document.getElementById('pl-strength-stats');
   if(!wrap) return;
@@ -3210,40 +3380,14 @@ function plRenderStrengthStats(){
     const d = plFromISO(w.date);
     if(d.getFullYear()===today.getFullYear() && d.getMonth()===today.getMonth()) monthDays[w.date] = true;
   });
-  const map = {}, order = [];
-  PL_STRENGTH.slice().sort(function(a,b){ return a.date.localeCompare(b.date) || a.id.localeCompare(b.id); }).forEach(function(w){
-    (w.exercises||[]).forEach(function(e){
-      if(!e.sets || !e.sets.length) return;
-      const unit = plUnitOf(e), k = e.name+'|'+unit;
-      if(!map[k]){ map[k] = { name:String(e.name), unit:unit, list:[] }; order.push(k); }
-      map[k].list.push({ date:w.date, sets:e.sets });
-    });
-  });
-  order.sort(function(a,b){
-    const la = map[a].list[map[a].list.length-1].date, lb = map[b].list[map[b].list.length-1].date;
-    return lb.localeCompare(la);
-  });
-  let html = '<div class="sec-label">💪 근력 기록</div>'+
+  const dd = plStrengthDaily();
+  const cards = dd.order.map(function(k){ return plStrengthExerciseCard(dd.map[k]); }).join('');
+  wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">💪 근력 기록</div>'+
     '<div class="goal-card" style="margin-bottom:10px;"><div class="goal-row" style="margin-bottom:0;">'+
-      '<span>이번 주 '+plStrengthWeekDays()+' / '+goalS+'회</span><span>이번 달 '+Object.keys(monthDays).length+'일</span></div></div>';
-  order.forEach(function(k){
-    const m = map[k], unit = m.unit;
-    const allBest = plMax(m.list.map(function(x){ return plMax(x.sets); }));
-    const recent = m.list.slice(-6);
-    const maxV = Math.max.apply(null, recent.map(function(x){ return plMax(x.sets); }).concat([1]));
-    const bars = recent.map(function(x){
-      const b = plMax(x.sets);
-      return '<div class="sbar'+(b===allBest?' best':'')+'"><span class="sbar-v">'+b+'</span><div class="sbar-fill" style="height:'+Math.max(6, b/maxV*68)+'%"></div></div>';
-    }).join('');
-    const dates = recent.map(function(x){ return '<span>'+x.date.slice(5).replace('-','/')+'</span>'; }).join('');
-    const last = m.list[m.list.length-1];
-    html += '<div class="chart-card">'+
-      '<div class="goal-row" style="margin-bottom:0;"><span style="font-weight:800;color:var(--text);">'+plEsc(m.name)+'</span><span>최고 '+allBest+unit+'</span></div>'+
-      '<div class="sbar-wrap">'+bars+'</div><div class="sbar-dates">'+dates+'</div>'+
-      '<div class="str-sum" style="margin-top:8px;">한 세트 최고 기록의 변화예요. 최근 '+plDayLabel(last.date)+': '+last.sets.join(' · ')+unit+' (합계 '+plSum(last.sets)+unit+')</div>'+
-    '</div>';
-  });
-  wrap.innerHTML = html;
+      '<span><span class="nb">최근 7일 중 '+plStrengthWeekDays()+'일</span> <span class="nb">(목표 '+goalS+'일)</span></span>'+
+      '<span>'+(today.getMonth()+1)+'월에 '+Object.keys(monthDays).length+'일</span></div></div>'+
+    (cards ? '<div class="str-note">종목마다 최근 '+PL_BLK_DAYS+'일이에요. 블록 하나가 한 세트, 위 숫자는 그날 합계예요. 날짜를 누르면 그날 내용이 아래에 나와요.</div>' : '')+
+    cards;
 }
 
 // ── 기록 화면: 지난 기록 그대로 불러오기 ─────────────────────────
@@ -3723,7 +3867,7 @@ function plRenderCards(){
     '</div>';
 }
 
-// 이번 주 시간 목표 + (근력 기록이 한 번이라도 있으면) 이번 주 근력 목표. 오늘 진행률은 위의 큰 링이 보여줘요.
+// 이번 주 시간 목표 + (근력 기록이 한 번이라도 있으면) 최근 7일 근력 목표(운동한 날 수). 오늘 진행률은 위의 큰 링이 보여줘요.
 function plStrengthWeekDays(){
   const start = plDaysAgo(6);
   const days = {};
@@ -3746,7 +3890,7 @@ function plRenderGoal(){
     const n = plStrengthWeekDays();
     const pctS = Math.min(100, n/goalS*100);
     strRow = '<div class="goal-row" style="margin-top:12px;">'+
-        '<span>💪 근력 이번 주 '+n+' / '+goalS+'회'+(n>=goalS?' ✅':'')+'</span>'+
+        '<span>💪 근력 <span class="nb">최근 7일 중 '+n+'일</span> <span class="nb">(목표 '+goalS+'일)</span>'+(n>=goalS?' ✅':'')+'</span>'+
         '<span class="goal-pct" style="color:var(--purple-tx)">'+pctS.toFixed(0)+'%</span>'+
       '</div>'+
       '<div class="goal-bar"><span style="width:'+pctS+'%;background:var(--purple)"></span></div>';
@@ -3904,7 +4048,7 @@ async function plSaveSettings(){
   if(!isNaN(monthDays) && (monthDays<1 || monthDays>31)){ plToast('월간 목표(일)는 1~31 사이로 입력해주세요'); return; }
   if(!isNaN(weekly) && (weekly<1 || weekly>10080)){ plToast('주간 목표는 1~10080분 사이로 입력해주세요'); return; }
   if(!isNaN(monthMin) && (monthMin<1 || monthMin>44640)){ plToast('월간 운동 시간 목표는 1~44640분 사이로 입력해주세요'); return; }
-  if(!isNaN(strW) && (strW<1 || strW>14)){ plToast('주간 근력 목표는 1~14회 사이로 입력해주세요'); return; }
+  if(!isNaN(strW) && (strW<1 || strW>14)){ plToast('주간 근력 목표는 1~14일 사이로 입력해주세요'); return; }
   const cur = PL_SETTINGS;
   const value = {
     dailyGoal: !isNaN(daily) ? daily : cur.dailyGoal,
@@ -4044,7 +4188,7 @@ async function plShareWeekImage(){
 
   // 숫자 카드: 운동한 날 · 연속 기록 · 근력 · 평균 심박수
   const tiles = [['운동한 날', String(Object.keys(aeroDays).length), '일 / 7일'], ['연속 기록', String(streak), '일']];
-  if(PL_STRENGTH.length) tiles.push(['근력 운동', String(plStrengthWeekDays()), '회']);
+  if(PL_STRENGTH.length) tiles.push(['근력 운동', String(plStrengthWeekDays()), '일 / 7일']);
   if(avgHr) tiles.push(['평균 심박수', String(avgHr), 'bpm']);
   const tw = (R-L-24)/2, th = 150;
   tiles.forEach(function(t, i){
@@ -6340,6 +6484,7 @@ function plChartFitXs(box){
 function plChartFit(){
   document.querySelectorAll('.ch-read[data-ch]').forEach(plChartFitRead);
   document.querySelectorAll('.ch-xs').forEach(plChartFitXs);
+  document.querySelectorAll('.blk-chart').forEach(plBlkFit);
 }
 function plChartUnpick(id){
   const plot = document.querySelector('.ch-plot[data-ch="'+id+'"]');

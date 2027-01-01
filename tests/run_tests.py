@@ -275,7 +275,11 @@ AUDIT_JS = """(rootSel) => {
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
     if(r.width===0 || r.height===0 || cs.visibility==='hidden' || cs.display==='none') return;
     if(el.type==='checkbox' || el.type==='radio') return;
-    if(r.height < 43.5) out.small.push(((el.innerText||el.getAttribute('aria-label')||el.tagName)+'').slice(0,24)+' '+Math.round(r.width)+'x'+Math.round(r.height));
+    // 작게 보이는 ×처럼 ::after로 누르는 범위만 넓힌 단추는 넓힌 크기로 잽니다(index.html 화면 디자인 약속)
+    let tapH = r.height, tapW = r.width;
+    const ps = getComputedStyle(el, '::after');
+    if(ps && ps.content !== 'none' && ps.position === 'absolute'){ tapH = Math.max(tapH, parseFloat(ps.height) || 0); tapW = Math.max(tapW, parseFloat(ps.width) || 0); }
+    if(tapH < 43.5) out.small.push(((el.innerText||el.getAttribute('aria-label')||el.tagName)+'').slice(0,24)+' '+Math.round(tapW)+'x'+Math.round(tapH));
   });
   root.querySelectorAll('*').forEach(el => {
     const cs = getComputedStyle(el);
@@ -2953,6 +2957,330 @@ def t_chart_dates_with_year(env):
         shot(page, f'chart-dates-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
         no_errors(page, label)
         page.context.close()
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# 5-3. 근력 1단계(2027-01-01): 날 수 문구 · 종목별 하루 합계 블록 쌓기 · 오늘 기록에 이어서 쓰기
+# ════════════════════════════════════════════════════════════════════════════
+def norm(s):
+    return re.sub(r'\s+', ' ', s or '').strip()
+
+
+def day_label(days_ago):
+    d = today_kst() - datetime.timedelta(days=days_ago)
+    return f'{d.month}월 {d.day}일'
+
+
+@test('근력 문구: "최근 7일 중 N일 (목표 2일)"·"n월에 N일"로 날 수를 알리고(같은 날 여러 번은 1일), 오늘 화면·저장 알림·설정 글·공유 그림도 같은 말입니다')
+def t_str_week_labels(env):
+    t = today_kst()
+    recs = [str_rec(0, [('팔굽혀펴기', [10], '회')], 1), str_rec(0, [('팔굽혀펴기', [10], '회')], 2),      # 같은 날 두 번 → 1일
+            str_rec(2, [('윗몸일으키기', [10], '회')], 3), str_rec(9, [('스쿼트', [10], '회')], 4)]         # 9일 전은 7일 밖
+    page = parts_page(env, recs)
+    head = norm(page.inner_text('#pl-strength-stats .goal-card'))
+    this_month = {r['date'] for r in recs if r['date'][:7] == iso(t)[:7]}
+    eq(head, f'최근 7일 중 2일 (목표 2일) {t.month}월에 {len(this_month)}일', '분석의 근력 요약 줄')
+    eq(page.get_attribute('#pl-strength-stats .sec-label', 'role'), 'heading', '구역 제목 역할')
+    eq(page.get_attribute('#pl-strength-stats .sec-label', 'aria-level'), '2', '구역 제목 수준')
+    check('이번 주' not in page.inner_text('#pl-strength-stats'), '"이번 주"라는 말이 남아 있습니다')
+    # 오늘 화면: 목표를 채우면 ✅, 못 채웠으면 없음
+    page.evaluate("plGoTab('today')")
+    goal = norm(page.inner_text('#pl-goal-wrap'))
+    check('💪 근력 최근 7일 중 2일 (목표 2일) ✅' in goal, f'오늘 화면 근력 줄: {goal}')
+    check('근력 이번 주' not in goal and '회' not in goal.split('💪')[1], f'오늘 화면에 옛 문구가 남아 있습니다: {goal}')
+    p2 = env.new_page(db={'logs/' + UID: make_doc([str_rec(3, [('팔굽혀펴기', [10], '회')])], [])})
+    goal2 = norm(p2.inner_text('#pl-goal-wrap'))
+    check('💪 근력 최근 7일 중 1일 (목표 2일)' in goal2 and '✅' not in goal2, f'목표 전 오늘 화면 근력 줄: {goal2}')
+    # 저장해서 목표를 채우면 알림 문구도 '최근 7일'
+    p2.evaluate("plStartStrength()")
+    p2.click('#pl-str-chips .chip:nth-child(1)')
+    p2.fill('#pl-str-list input[data-i="0"][data-j="0"]', '10')
+    p2.click('#pl-save-btn')
+    settle(p2)
+    toast = p2.inner_text('#pl-toast')
+    check('저장했어요' in toast and '🎯 최근 7일 근력 목표 달성!' in toast and '이번 주' not in toast, f'저장 알림: {toast}')
+    # 설정 글과 범위 안내
+    p2.evaluate("plOpenSettings()")
+    lab = norm(p2.text_content('label[for="s-strength-weekly"]'))
+    check(lab.startswith('주간 근력 목표 (일)') and '운동한 날 수' in lab, f'설정 이름표: {lab}')
+    p2.fill('#s-strength-weekly', '0')
+    p2.click('#pl-settings-save-btn')
+    check('1~14일' in p2.inner_text('#pl-toast'), '범위 안내 문구에 "일"이 들어 있어야 합니다')
+    # 공유 그림의 숫자 칸: 근력 운동은 '일 / 7일'(날 수)
+    p3 = env.new_page(db={'logs/' + UID: make_doc(recs, [])},
+                      extra_init="window.__drawn=[]; (function(){ var f=CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText=function(t){ try{window.__drawn.push(String(t));}catch(e){} return f.apply(this, arguments); }; })();")
+    p3.evaluate("async()=>{ await plShareWeekImage(); }")
+    drawn = p3.evaluate("window.__drawn")
+    k = drawn.index('근력 운동')
+    eq(drawn[k + 1:k + 3], ['2', '일 / 7일'], '공유 그림 근력 운동 칸의 숫자와 단위')
+    for p in (page, p2, p3):
+        no_errors(p)
+
+
+BLK_JS = """()=>Array.from(document.querySelectorAll('#pl-strength-stats .chart-card')).map(card=>{
+  const ch = card.querySelector('.blk-chart');
+  return {
+    name: card.querySelector('.goal-row > span:first-child').textContent.trim(),
+    best: card.querySelector('.goal-row > span:last-child').textContent.trim(),
+    cap: card.querySelector('.blk-sum').textContent.trim(),
+    hasChart: !!ch,
+    role: ch ? ch.getAttribute('role') : null,
+    label: ch ? ch.getAttribute('aria-label') : null,
+    colsHidden: ch ? ch.querySelector('.blk-cols').getAttribute('aria-hidden') : null,
+    cols: ch ? Array.from(ch.querySelectorAll('.blk-col')).map(c => ({
+      tot: (c.querySelector('.blk-tot') || {}).textContent || '',
+      blocks: Array.from(c.querySelectorAll('.blk')).map(b => ({ n: b.textContent.trim(), h: parseFloat(b.style.height) })),
+      say: c.getAttribute('data-say'), sel: c.classList.contains('sel') })) : [],
+    dates: ch ? Array.from(ch.querySelectorAll('.blk-dates span')).map(s => s.textContent) : [],
+    boldInside: !!card.querySelector('b')
+  };
+})"""
+
+
+def blk_recs():
+    return [
+        str_rec(20, [('팔굽혀펴기', [15], '회'), ('스쿼트', [20, 20], '회')], 1),          # 14일 밖
+        str_rec(6, [('팔굽혀펴기', [10, 10], '회')], 2),                                    # 한 기록에 세트 둘
+        str_rec(5, [('플랭크', [60], '초')], 3),
+        str_rec(4, [('팔굽혀펴기', [20, 10], '회')], 4),                                    # 세트 크기가 서로 다름
+        str_rec(3, [('윗몸일으키기', [30, 25], '회'), ('플랭크', [30, 45], '초')], 5),
+        str_rec(2, [('팔굽혀펴기', [10, 10, 10], '회')], 6),
+        str_rec(1, [('팔굽혀펴기', [10], '회')], 7),                                        # 같은 날 두 번(따로 저장)
+        str_rec(1, [('팔굽혀펴기', [10], '회'), ('<b>굵게</b>', [12], '회')], 8),
+        str_rec(0, [('팔굽혀펴기', [10], '회'), ('윗몸일으키기', [10], '회')], 9),
+    ]
+
+
+@test('근력 블록 쌓기: 종목마다 최근 14일을 하루 기둥으로 합치고(같은 날 두 기록·한 기록의 여러 세트가 같은 그림), 세트마다 블록·높이는 횟수에 비례하며 단위를 섞지 않습니다')
+def t_blk_chart_data(env):
+    page = parts_page(env, blk_recs(), viewport=(390, 2400))
+    cards = page.evaluate(BLK_JS)
+    eq([c['name'] for c in cards], ['팔굽혀펴기', '윗몸일으키기', '<b>굵게</b>', '플랭크', '스쿼트'], '종목 순서(최근에 한 종목이 앞)')
+    check(not any(c['boldInside'] for c in cards), '종목 이름 속 HTML이 그대로 그려졌습니다')
+    check(page.evaluate("document.querySelectorAll('.sbar, .sbar-wrap').length") == 0, '옛 막대 그래프가 남아 있습니다')
+    push = cards[0]
+    eq(push['best'], '한 세트 최고 20회', '한 세트 최고')
+    eq(len(push['cols']), 14, '기둥 수(14일)')
+    eq(len(push['dates']), 14, '날짜 글 수')
+    eq(push['dates'][-1], iso(today_kst())[5:].replace('-', '/'), '가장 오른쪽 날짜는 오늘')
+    col = lambda c, days_ago: c['cols'][13 - days_ago]
+    shape = lambda c: ([b['n'] for b in c['blocks']], c['tot'])
+    eq(shape(col(push, 0)), (['10'], '10'), '오늘')
+    eq(shape(col(push, 1)), (['10', '10'], '20'), '어제(따로 저장한 두 기록)')
+    eq(shape(col(push, 6)), (['10', '10'], '20'), '6일 전(한 기록의 두 세트)')
+    eq([b['h'] for b in col(push, 1)['blocks']], [b['h'] for b in col(push, 6)['blocks']], '두 입력 방식의 블록 높이')
+    eq(shape(col(push, 2)), (['10', '10', '10'], '30'), '그제(세 세트)')
+    eq(shape(col(push, 4)), (['20', '10'], '30'), '4일 전(크기가 다른 두 세트)')
+    hs = [b['h'] for b in col(push, 4)['blocks']]
+    check(abs(hs[0] - 2 * hs[1]) <= 1, f'20회 블록은 10회 블록의 두 배 높이여야 합니다: {hs}')
+    for dago in (3, 5, 7, 8, 9, 10, 11, 12, 13):
+        eq(shape(col(push, dago)), ([], ''), f'{dago}일 전(기록 없음)')
+    check(all('15' != b['n'] for c in push['cols'] for b in c['blocks']), '14일 밖(20일 전) 기록이 그려졌습니다')
+    eq(push['cap'], f'최근 {day_label(0)}: 10회 (합계 10회)', '처음 아래 글')
+    eq(push['role'], 'img', '그래프 이름표 역할')
+    eq(push['colsHidden'], 'true', '기둥 그림은 화면 읽기에서 숨김')
+    check(push['label'].startswith('팔굽혀펴기, 최근 14일 하루 합계.') and f'{day_label(1)} 20회(2세트)' in push['label']
+          and f'{day_label(2)} 30회(3세트)' in push['label'] and push['label'].rstrip().endswith('나머지 날은 기록이 없어요.'), f'이름표: {push["label"]}')
+    # 윗몸일으키기
+    sit = cards[1]
+    eq(sit['best'], '한 세트 최고 30회', '윗몸 최고')
+    eq(shape(col(sit, 3)), (['30', '25'], '55'), '윗몸 3일 전')
+    # 이름에 HTML이 든 종목도 글자 그대로
+    eq(shape(col(cards[2], 1)), (['12'], '12'), '이름에 태그가 든 종목')
+    # 플랭크: 단위는 초, 합계도 초
+    plank = cards[3]
+    eq(plank['best'], '한 세트 최고 60초', '플랭크 최고')
+    eq(shape(col(plank, 3)), (['30', '45'], '75'), '플랭크 3일 전')
+    eq(shape(col(plank, 5)), (['60'], '60'), '플랭크 5일 전')
+    h30, h45, h60 = col(plank, 3)['blocks'][0]['h'], col(plank, 3)['blocks'][1]['h'], col(plank, 5)['blocks'][0]['h']
+    check(abs(h45 / h30 - 1.5) < 0.08 and abs(h60 / h30 - 2) < 0.08, f'초 단위 블록도 길이에 비례해야 합니다: {h30} {h45} {h60}')
+    check(plank['cap'].startswith(f'최근 {day_label(3)}: 30 · 45초 (합계 75초)'), f'플랭크 아래 글: {plank["cap"]}')
+    check('초(' in plank['label'] and '회(' not in plank['label'], f'플랭크 이름표에 단위가 섞였습니다: {plank["label"]}')
+    # 14일 안에 기록이 없는 종목: 그래프 대신 안내
+    sq = cards[4]
+    check(not sq['hasChart'], '14일 밖 종목은 그래프가 없어야 합니다')
+    eq(sq['cap'], f'최근 14일에는 기록이 없어요. 마지막 기록은 {day_label(20)}: 20 · 20회 (합계 40회)', '14일 밖 종목 안내')
+    no_text = page.inner_text('#pl-strength-stats')
+    check('NaN' not in no_text and 'undefined' not in no_text, '이상한 글자가 보입니다')
+    # 나쁜 값이 끼어도 계산이 무너지지 않아요(불러올 때 걸러지지만, 그려 주는 쪽도 걸러요)
+    eq(page.evaluate("plCleanSets([12,'x',-5,0,null,'7',Infinity,NaN,2.5])"), [12, 7, 2.5], '세트 값 거르기')
+    page.evaluate("PL_STRENGTH.push({id:'w_bad',date:plToday(),type:'근력',exercises:[{name:'가짜',unit:'회',sets:['x',-1,null]},null,{name:'짝꿍',unit:'회'}]}); plRenderStrengthStats(); plChartFit();")
+    check(page.evaluate("document.querySelectorAll('#pl-strength-stats .chart-card').length") == 5, '쓸 수 없는 세트만 있는 종목이 카드로 나왔습니다')
+    no_errors(page)
+
+
+@test('근력 블록 쌓기: 날짜 쪽을 누르면 그날 내용이 아래 글에 나오고, 같은 날을 다시 누르면 돌아오며, 아무것도 저장하지 않습니다')
+def t_blk_chart_pick(env):
+    page = parts_page(env, blk_recs(), viewport=(390, 2400))
+    box = lambda i: page.evaluate("(i)=>{const r=document.querySelectorAll('#pl-strength-stats .chart-card')[0].querySelectorAll('.blk-col')[i].getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height*0.5}}", i)
+    sel = lambda: page.evaluate(BLK_JS)[0]
+    default = sel()['cap']
+    b = box(12)                                       # 어제
+    page.mouse.click(b['x'], b['y'])
+    c = sel()
+    eq([i for i, x in enumerate(c['cols']) if x['sel']], [12], '눌린 기둥')
+    eq(c['cap'], f'{day_label(1)}: 10 · 10회 (합계 20회)', '어제를 눌렀을 때 아래 글')
+    page.mouse.click(b['x'], b['y'])
+    c = sel()
+    check(not any(x['sel'] for x in c['cols']) and c['cap'] == default, f'같은 날을 다시 누르면 처음으로 돌아와야 합니다: {c["cap"]}')
+    b3 = box(10)                                      # 기록 없는 날(3일 전 팔굽혀펴기는 없음)
+    page.mouse.click(b3['x'], b3['y'])
+    eq(sel()['cap'], f'{day_label(3)}: 기록 없음', '기록 없는 날')
+    b9 = box(9)                                       # 4일 전 [20, 10]
+    page.mouse.click(b9['x'], b9['y'])
+    c = sel()
+    eq(c['cap'], f'{day_label(4)}: 20 · 10회 (합계 30회)', '세트 순서대로')
+    eq([i for i, x in enumerate(c['cols']) if x['sel']], [9], '한 번에 한 기둥만 눌림')
+    eq(state(page)['pending'], 0, '보내야 할 변경')
+    no_errors(page)
+
+
+def blk_geometry(page):
+    return page.evaluate("""()=>{
+      const bad = [];
+      const inter = (a, b) => a.right > b.left + 0.5 && a.left < b.right - 0.5 && a.bottom > b.top + 0.5 && a.top < b.bottom - 0.5;
+      document.querySelectorAll('#pl-strength-stats .blk-chart').forEach((ch, ci) => {
+        const card = ch.closest('.chart-card').getBoundingClientRect(), plot = ch.querySelector('.blk-cols').getBoundingClientRect();
+        const vis = Array.from(ch.querySelectorAll('.blk-tot')).filter(t => t.style.visibility !== 'hidden');
+        vis.forEach((t, i) => {
+          const r = t.getBoundingClientRect();
+          if(r.left < card.left - 1 || r.right > card.right + 1) bad.push(ci + ': 합계가 카드 밖 ' + t.textContent);
+          if(r.top < plot.top - 1) bad.push(ci + ': 합계가 그래프 위로 나갑니다 ' + t.textContent);
+          for(let j = i + 1; j < vis.length; j++) if(inter(r, vis[j].getBoundingClientRect())) bad.push(ci + ': 합계가 겹칩니다 ' + t.textContent + '/' + vis[j].textContent);
+        });
+        ch.querySelectorAll('.blk').forEach(b => {
+          const r = b.getBoundingClientRect(), s = b.firstChild;
+          if(r.top < plot.top - 1) bad.push(ci + ': 블록이 그래프 위로 나갑니다');
+          if(!b.classList.contains('nonum') && s && (s.offsetWidth > b.clientWidth || s.offsetHeight > b.clientHeight)) bad.push(ci + ': 블록 숫자가 블록보다 큽니다 ' + b.textContent);
+        });
+        const dv = Array.from(ch.querySelectorAll('.blk-dates span')).filter(s => s.style.visibility !== 'hidden');
+        dv.forEach((s, i) => {
+          const r = s.getBoundingClientRect();
+          if(r.right > card.right + 1 || r.left < card.left - 1) bad.push(ci + ': 날짜가 카드 밖 ' + s.textContent);
+          if(i + 1 < dv.length && r.right > dv[i + 1].getBoundingClientRect().left + 0.5) bad.push(ci + ': 날짜가 겹칩니다 ' + s.textContent);
+        });
+        const last = ch.querySelectorAll('.blk-col')[13].querySelector('.blk-tot');
+        if(last && last.style.visibility === 'hidden') bad.push(ci + ': 오늘 합계는 늘 보여야 합니다');
+        const cap = ch.closest('.chart-card').querySelector('.blk-sum').getBoundingClientRect();
+        if(cap.right > card.right + 1 || cap.left < card.left - 1) bad.push(ci + ': 아래 글이 카드 밖');
+      });
+      return { bad, n: document.querySelectorAll('#pl-strength-stats .blk-chart').length, nonum: document.querySelectorAll('#pl-strength-stats .blk.nonum').length };
+    }""")
+
+
+@test('근력 블록 쌓기: 폭 390·375·320, 어두운 화면, 큰 글자에서 넘치거나 겹치지 않고(안 들어가는 숫자는 숨김) 12px 이상이며, 큰 합계(세 자리)가 이웃해도 오늘 합계는 남습니다')
+def t_blk_layout(env):
+    recs = blk_recs() + [str_rec(0, [('덤벨 로우', [100, 50], '회')], 20), str_rec(1, [('덤벨 로우', [120], '회')], 21),
+                         str_rec(2, [('덤벨 로우', [100], '회')], 22), str_rec(3, [('덤벨 로우', [90, 9], '회')], 23)]
+    hidden_seen = False
+    for vw, dark, big in ((390, False, None), (375, False, '23px'), (320, False, None), (320, True, '26px'), (390, True, None)):
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        page = parts_page(env, recs, viewport=(vw, 1800), dark=dark, big=big)
+        page.evaluate("document.getElementById('pl-strength-stats').scrollIntoView({block:'start'})")
+        page.wait_for_timeout(80)
+        audit(page, '#scr-stats', label)
+        g = blk_geometry(page)
+        eq(g['n'], 5, label + ' 그래프 수')
+        check(not g['bad'], f'{label}: ' + '; '.join(g['bad'][:4]))
+        hidden_seen = hidden_seen or g['nonum'] > 0
+        # 글자 크기를 바꾸거나 창 크기가 바뀌어도 다시 맞춰져요
+        page.set_viewport_size({'width': vw, 'height': 1700})
+        page.wait_for_timeout(80)
+        g2 = blk_geometry(page)
+        check(not g2['bad'], f'{label} 크기 변경 뒤: ' + '; '.join(g2['bad'][:4]))
+        shot(page, f'blk-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        no_errors(page, label)
+        page.context.close()
+    check(hidden_seen, '시험 전제: 가장 좁은 화면·큰 글자에서는 들어가지 않는 숫자를 숨기는 경로를 지나야 합니다')
+
+
+@test('근력 이어서 쓰기: 오늘 기록이 있으면 안내 줄과 "이어서 쓰기"가 나오고, 누르면 그 기록에 세트를 더해 같은 기록으로 저장합니다(적어 둔 것도 잃지 않음)')
+def t_str_resume(env):
+    # 1) 오늘 기록이 없으면 안내 줄이 없어요
+    p0 = env.new_page(db={'logs/' + UID: make_doc([str_rec(2, [('팔굽혀펴기', [10], '회')])], [])})
+    p0.evaluate("plStartStrength()")
+    eq(p0.inner_html('#pl-str-resume').strip(), '', '오늘 기록이 없을 때 안내 줄')
+    # 2) 오늘 기록 두 건: 가장 마지막 것에 이어서
+    a, b = str_rec(0, [('팔굽혀펴기', [10], '회')], 1), str_rec(0, [('팔굽혀펴기', [10], '회'), ('윗몸일으키기', [10, 10], '회')], 2)
+    page = env.new_page(db={'logs/' + UID: make_doc([a, b], [])}, viewport=(390, 1000))
+    page.evaluate("plStartStrength()")
+    txt = norm(page.inner_text('#pl-str-resume'))
+    check('오늘 근력 기록이 이미 있어요' in txt and '2건' in txt and '팔굽혀펴기 10회 · 윗몸일으키기 20회' in txt and '이어서 쓰기' in txt, f'안내 줄: {txt}')
+    # 먼저 다른 종목(스쿼트)에 15를 적고 메모도 남긴 뒤 눌러도 잃지 않아요
+    page.click('#pl-str-chips .chip:nth-child(3)')
+    page.fill('#pl-str-list input[data-i="0"][data-j="0"]', '15')
+    page.fill('#f-str-memo', '적어 둔 메모')
+    page.click('#pl-str-resume button')
+    eq(page.inner_text('#pl-add-title'), '근력 기록에 이어서 쓰기', '제목')
+    eq(page.inner_text('#pl-save-btn'), '저장하기', '저장 단추')
+    eq(page.inner_text('#pl-cancel-edit-btn'), '이어서 쓰기 취소', '취소 단추')
+    eq(page.inner_html('#pl-str-resume').strip(), '', '이어 쓰는 중에는 안내 줄을 숨김')
+    eq(page.evaluate("PL_STR_DRAFT"), [{'name': '팔굽혀펴기', 'unit': '회', 'sets': ['10', '']},
+                                        {'name': '윗몸일으키기', 'unit': '회', 'sets': ['10', '10', '']},
+                                        {'name': '스쿼트', 'unit': '회', 'sets': ['15', '']}], '이어 쓰는 입력 목록(마지막에 빈 칸)')
+    eq(page.input_value('#f-str-memo'), '적어 둔 메모', '메모')
+    # 팔굽혀펴기 2세트에만 10 적고 저장(윗몸·스쿼트의 빈 칸은 무시)
+    page.fill('#pl-str-list input[data-i="0"][data-j="1"]', '10')
+    page.click('#pl-save-btn')
+    settle(page)
+    toast = page.inner_text('#pl-toast')
+    check('저장했어요' in toast and '수정했어요' not in toast, f'이어서 쓰기 저장 알림: {toast}')
+    sv = [r for r in server(page)['workouts'] if r['date'] == iso(today_kst())]
+    eq(sorted(r['id'] for r in sv), sorted([a['id'], b['id']]), '오늘 기록 수(새로 생기지 않음)')
+    cont = next(r for r in sv if r['id'] == b['id'])
+    eq(cont['exercises'], [{'name': '팔굽혀펴기', 'unit': '회', 'sets': [10, 10]}, {'name': '윗몸일으키기', 'unit': '회', 'sets': [10, 10]},
+                           {'name': '스쿼트', 'unit': '회', 'sets': [15]}], '이어 쓴 기록')
+    eq(cont['memo'], '적어 둔 메모', '이어 쓴 기록의 메모')
+    eq(next(r for r in sv if r['id'] == a['id'])['exercises'][0]['sets'], [10], '다른 기록은 그대로')
+    # 그래프는 오늘 기둥 하나에 합쳐져요: 팔굽혀펴기 = 첫 기록 10 + 이어 쓴 기록 10·10 → 블록 3개
+    page.evaluate("plGoTab('stats')")
+    push = page.evaluate(BLK_JS)[0]
+    eq(([b['n'] for b in push['cols'][13]['blocks']], push['cols'][13]['tot']), (['10', '10', '10'], '30'), '오늘 기둥')
+    # 3) 취소하면 기록은 그대로고 단추 글자가 원래대로
+    page.evaluate("plStartStrength()")
+    page.click('#pl-str-resume button')
+    page.click('#pl-cancel-edit-btn')
+    eq(page.evaluate("PL_EDIT_ID"), None, '취소 뒤 수정 상태')
+    page.evaluate("plStartStrength()")
+    txt2 = norm(page.inner_text('#pl-str-resume'))
+    check('오늘 근력 기록이 이미 있어요' in txt2, '취소하면 다시 안내 줄이 나와야 합니다')
+    eq((page.inner_text('#pl-add-title'), page.inner_text('#pl-save-btn')), ('기록하기', '저장하기'), '처음 화면 글자')
+    eq(page.evaluate("document.getElementById('pl-cancel-edit-btn').textContent"), '수정 취소', '취소 단추 원래 글자')
+    # 4) 예전 기록을 '수정하기'로 열면 옛 글자 그대로(수정 완료·수정했어요), 안내 줄은 숨김
+    page.evaluate("(id)=>plStartEdit(id)", a['id'])
+    eq((page.inner_text('#pl-add-title'), page.inner_text('#pl-save-btn'), page.inner_text('#pl-cancel-edit-btn')), ('근력 기록 수정', '수정 완료', '수정 취소'), '수정 화면 글자')
+    eq(page.inner_html('#pl-str-resume').strip(), '', '수정 중에는 안내 줄 없음')
+    page.click('#pl-save-btn')
+    settle(page)
+    check('수정했어요' in page.inner_text('#pl-toast'), '수정 알림은 그대로 "수정했어요"')
+    for p in (p0, page):
+        no_errors(p)
+
+
+@test('근력 이어서 쓰기: 안내 줄·이어 쓰는 화면이 폭 390·375·320, 어두운 화면, 큰 글자에서 넘치지 않고 누르는 곳이 44px 이상입니다')
+def t_str_resume_layout(env):
+    recs = [str_rec(0, [('팔굽혀펴기', [10], '회'), ('윗몸일으키기', [10, 10], '회'), ('스쿼트', [20], '회'), ('플랭크', [30], '초'),
+                        ('가짜로 아주 길게 지어 본 직접 입력 종목 이름입니다', [5], '회')], 1)]
+    for vw, dark, big in ((390, False, None), (375, False, '23px'), (320, False, None), (320, True, '26px'), (390, True, None)):
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        page = env.new_page(db={'logs/' + UID: make_doc(recs, [])}, viewport=(vw, 1400), dark=dark)
+        if big:
+            page.evaluate("(s)=>{document.documentElement.style.fontSize=s}", big)
+        page.evaluate("plStartStrength()")
+        page.wait_for_timeout(60)
+        audit(page, '#scr-add', label + ' 안내 줄')
+        g = page.evaluate("""()=>{ const c = document.querySelector('#pl-str-resume .resume-card').getBoundingClientRect();
+          const t = document.querySelector('.resume-txt').getBoundingClientRect(), b = document.querySelector('#pl-str-resume button').getBoundingClientRect();
+          return { over: t.right > b.left + 1 && t.left < b.right - 1 && t.bottom > b.top + 1 && t.top < b.bottom - 1, out: b.right > c.right + 1 || t.left < c.left - 1 || t.right > c.right + 1, h: b.height, w: b.width } }""")
+        check(not g['over'] and not g['out'], f'{label}: 안내 글과 단추가 겹치거나 줄 밖으로 나갑니다 {g}')
+        check(g['h'] >= 43.5 and g['w'] >= 43.5, f'{label}: 이어서 쓰기 단추가 44px보다 작습니다 {g}')
+        shot(page, f'resume-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        page.click('#pl-str-resume button')
+        page.wait_for_timeout(60)
+        audit(page, '#scr-add', label + ' 이어 쓰는 화면')
+        no_errors(page, label)
+        page.context.close()
+
 
 
 # ── 실행 ─────────────────────────────────────────────────────────────────────
