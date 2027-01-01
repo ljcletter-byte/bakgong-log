@@ -202,7 +202,7 @@ svg text{font-variant-numeric:tabular-nums;}
 .part-row .goal-row{margin-bottom:6px;}
 .part-row .goal-row > span:last-child{white-space:normal;text-align:right;}   /* 큰 글자에서는 "2/2일 ·"과 "6세트 ✓"가 두 줄로 나뉘어요(덩어리 안에서는 끊기지 않아요) */
 .part-name{font-weight:700;color:var(--text);}
-.part-ok{font-weight:800;color:var(--green-tx);}   /* 기준(주 2일)을 채운 부위의 ✓ — 색만이 아니라 글자(✓)와 화면 읽기 문장으로도 알려요 */
+.part-ok{font-weight:800;color:var(--green-tx);}   /* 꽉 찬 5점에 닿은 부위의 ✓ — 색만이 아니라 글자(✓)와 화면 읽기 문장으로도 알려요 */
 .parts-foot{font-size:var(--fs-1);color:var(--text-dim);line-height:1.6;margin:2px 0 0;}
 .parts-how{margin-top:10px;border-top:1px solid var(--border);}
 .parts-how > summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:var(--fs-2);font-weight:600;color:var(--green-tx);cursor:pointer;}
@@ -214,20 +214,51 @@ svg text{font-variant-numeric:tabular-nums;}
 .parts-map{margin:0 0 8px;padding-left:18px;}
 .parts-map li{margin-bottom:3px;}
 .parts-view{margin-bottom:12px;}
-/* 6각형: 꼭짓점 이름·값은 격자 가장자리(왼쪽·가운데·오른쪽)에 두고, 가운데 칸에 그림을 끼워 글자가 커져도 겹치지 않아요 */
-.parts-radar{display:grid;grid-template-columns:auto minmax(0,13rem) auto;grid-template-rows:auto 1fr 1fr auto;column-gap:10px;row-gap:6px;align-items:center;justify-content:center;margin:4px 0 12px;}
-.pr-svg{grid-column:2;grid-row:2 / 4;width:100%;height:auto;aspect-ratio:86.6 / 100;align-self:center;overflow:visible;}
+/* 8각형: 꼭짓점 이름·값은 3×3 격자의 가장자리에 두고, 가운데 칸에 그림을 끼워 글자가 커져도 겹치지 않아요 */
+.parts-radar{display:grid;grid-template-columns:auto minmax(0,12rem) auto;grid-template-rows:auto auto auto;column-gap:8px;row-gap:6px;align-items:center;justify-content:center;margin:4px 0 6px;}
+.pr-svg{grid-column:2;grid-row:2;width:100%;height:auto;aspect-ratio:1 / 1;align-self:center;overflow:visible;}
 .pr-lbl{font-size:var(--fs-1);line-height:1.35;color:var(--text-dim);text-align:center;}
 .pr-lbl b{display:block;font-size:var(--fs-2);font-weight:700;color:var(--text);}
-.pr-top{grid-column:2;grid-row:1;}
-.pr-bot{grid-column:2;grid-row:4;}
-.pr-ul{grid-column:1;grid-row:2;}
-.pr-ll{grid-column:1;grid-row:3;}
-.pr-ur{grid-column:3;grid-row:2;}
-.pr-lr{grid-column:3;grid-row:3;}
+.pr-n{grid-column:2;grid-row:1;}
+.pr-ne{grid-column:3;grid-row:1;align-self:end;text-align:left;}
+.pr-e{grid-column:3;grid-row:2;text-align:left;}
+.pr-se{grid-column:3;grid-row:3;align-self:start;text-align:left;}
+.pr-s{grid-column:2;grid-row:3;}
+.pr-sw{grid-column:1;grid-row:3;align-self:start;text-align:right;}
+.pr-w{grid-column:1;grid-row:2;text-align:right;}
+.pr-nw{grid-column:1;grid-row:1;align-self:end;text-align:right;}
 .pr-ring,.pr-axis{fill:none;stroke:var(--text-faint);stroke-opacity:.4;stroke-width:1;vector-effect:non-scaling-stroke;}
 .pr-area{fill:var(--purple);fill-opacity:.22;stroke:var(--purple);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke;}
 .pr-dot{fill:var(--purple);}
+/* 일별 표: 부위(8줄) × 최근 7일. 칸 색은 보라 한 가지를 4단계로 — 글자색은 그대로 두고 옅게만 깔아서 어느 화면에서도 글자가 잘 읽혀요 */
+.parts-daily{margin:4px 0 6px;}
+.pd-grid{display:grid;grid-template-columns:max-content repeat(7,minmax(0,1fr)) max-content;gap:3px;align-items:stretch;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.pd-n{align-self:center;padding-right:4px;font-size:var(--fs-1);font-weight:700;color:var(--text);white-space:nowrap;}
+.pd-row{display:contents;}
+.pd-h{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;overflow:hidden;padding:2px 0;border-radius:var(--r-xs);font-size:var(--fs-1);line-height:1.25;color:var(--text-dim);white-space:nowrap;}
+.pd-h.today{font-weight:800;color:var(--text);}
+.pd-h.sel{background:var(--surface-2);color:var(--text);}
+.pd-h.nodate .pd-dt{display:none;}
+.pd-dt{font-variant-numeric:tabular-nums;}
+.pd-sum{justify-content:flex-end;align-items:flex-end;padding-left:4px;}
+.pd-c{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:28px;overflow:hidden;border-radius:var(--r-xs);background:var(--surface-2);font-size:var(--fs-1);font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.pd-c::before{content:'';position:absolute;inset:0;background:var(--purple);opacity:0;}
+.pd-c.l1::before{opacity:.14;}
+.pd-c.l2::before{opacity:.26;}
+.pd-c.l3::before{opacity:.38;}
+.pd-c.l4::before{opacity:.5;}
+.pd-c > span{position:relative;}
+.pd-c.nonum > span{visibility:hidden;}
+.pd-c.sel{box-shadow:inset 0 0 0 2px var(--purple);}
+.pd-t{align-self:center;padding-left:4px;text-align:right;font-size:var(--fs-1);font-weight:800;color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.pd-t.z{color:var(--text-faint);font-weight:600;}
+/* 좁은 배치: 칸이 너무 좁을 때(큰 글자·좁은 화면) 부위마다 '이름 ····· 합계' 윗줄 + 칸 7개 아랫줄. 날짜 머리글은 맨 위 한 줄이라 칸과 줄이 맞아요 */
+.pd-grid.compact{grid-template-columns:repeat(7,minmax(0,1fr));row-gap:4px;}
+.pd-grid.compact .pd-corner,.pd-grid.compact .pd-sum{display:none;}
+.pd-grid.compact .pd-n{grid-column:1 / span 4;order:calc(var(--o) * 3 + 1);padding:6px 0 0;}
+.pd-grid.compact .pd-t{grid-column:5 / span 3;order:calc(var(--o) * 3 + 2);padding:6px 0 0;}
+.pd-grid.compact .pd-c{order:calc(var(--o) * 3 + 3);}
+.parts-cap{font-size:var(--fs-1);color:var(--text-dim);line-height:1.6;margin:6px 0 4px;}
 /* 부위를 모르는 종목 · 내가 정한 종목: 이름 + 44px 단추 */
 .parts-unk{margin-top:6px;}
 .parts-unk-list,.parts-mine{list-style:none;margin:0 0 6px;padding:0;}
@@ -1111,7 +1142,7 @@ svg text{font-variant-numeric:tabular-nums;}
   <div class="overlay" id="pl-parts-overlay" role="dialog" aria-modal="true" aria-labelledby="pl-parts-title">
     <div class="ov-hdr"><div class="ov-title" id="pl-parts-title">부위 정하기</div><button type="button" class="ov-close" onclick="plClosePartsEdit()" aria-label="닫기">×</button></div>
     <div class="parts-edit-name" id="pl-parts-name"></div>
-    <div class="calc-hint">이 운동으로 주로 쓰는 부위와 거드는 부위를 골라요. 한 세트를 하면 주로 쓰는 부위는 1세트, 거드는 부위는 0.5세트로 세요. 어림한 값이라 정확하지 않아도 괜찮아요. 고른 값은 설정에 저장되고, 이름이 같은 종목에 계속 써요.</div>
+    <div class="calc-hint">이 운동으로 주로 쓰는 부위와 거드는 부위를 골라요. 10회를 하면 주로 쓰는 부위는 1점, 거드는 부위는 0.5점으로 세요(초로 재는 운동은 30초가 10회예요). 어림한 값이라 정확하지 않아도 괜찮아요. 고른 값은 설정에 저장되고, 이름이 같은 종목에 계속 써요.</div>
     <div class="form-lbl" id="pl-parts-main-lbl">주로 쓰는 부위 (하나 이상)</div>
     <div class="chip-row" id="pl-parts-main" role="group" aria-labelledby="pl-parts-main-lbl"></div>
     <div class="form-lbl" id="pl-parts-help-lbl">거드는 부위 (없어도 돼요)</div>
@@ -2981,36 +3012,51 @@ async function plSaveStrength(){
   else plToastWithAction(msg, '지금 저장', plFlushNow, 6000);
 }
 
-// ── 이번 주 쓴 부위 (근력 기록을 부위별로 어림해 세요) ──────────────────────────
-// 운동 '효과'를 잰 값이 아니에요. 종목마다 '주로 쓰는 부위'와 '거드는 부위'를 아래 표로 정해 두고, 최근 7일의 세트를 부위별로 더해요
-// (주로 쓰는 부위는 1세트=1점, 거드는 부위는 0.5점. 무게는 적지 않으니 쓰지 않아요). 막대 끝은 부위마다 주 2일이에요
-// (WHO·한국인을 위한 신체활동지침: 근력운동은 주 2일 이상). 표는 어림이고 자세에 따라 달라져요 — 예: 윗몸일으키기는 고관절 굽힘근(허벅지 앞)도
-// 함께 쓰이지만 '하체'로 세지 않아요. 기본 종목(PL_STR_PRESETS)을 더하면 이 표에도 꼭 더하세요(시험이 확인해요).
+// ── 이번 주 쓴 부위 (근력 기록을 부위별 '점수'로 어림해 세요) ──────────────────────────
+// 운동 '효과'를 잰 값이 아니에요. 종목마다 '주로 쓰는 부위'와 '거드는 부위'를 아래 표로 정해 두고, 최근 7일의 기록을 부위별 점수로 더해요.
+//   10회 = 주로 쓰는 부위 1점, 거드는 부위 0.5점. 초로 재는 운동은 30초를 10회로 쳐요. 무게는 적지 않으니 쓰지 않아요.
+//   한 부위 5점(PL_PART_FULL_POINTS)을 '꽉 찬 상태'로 그려요. 보기 쉽게 이 앱이 처음 잡은 눈금이지 근거가 있는 기준이 아니에요(바꾸려면 이 상수 하나).
+// 표는 어림이고 자세에 따라 달라져요 — 예: 윗몸일으키기는 고관절 굽힘근(허벅지 앞)도 함께 쓰이지만 '허벅지'로 세지 않아요.
+// 기본 종목(PL_STR_PRESETS)을 더하면 이 표에도 꼭 더하세요(시험이 확인해요).
 // 표에 없는 종목(직접 입력)은 사용자가 '부위 정하기'로 정한 값(설정 settingsJson의 strParts)이 있으면 그것으로 세고, 없으면 계산에서 빼고 화면에 알려요.
 // 기록에서 계산만 하고, 저장하는 값은 사용자가 정한 종목별 부위(strParts)뿐이에요(설정 저장 방식 그대로: 바꾼 칸만 서버 내용 위에 덮어써요).
-const PL_PARTS = ['가슴','어깨','팔','코어','하체','등'];
-const PL_PART_GOAL_DAYS = 2;
+const PL_PARTS = ['가슴','어깨','위팔 앞','위팔 뒤','등','코어','엉덩이','허벅지'];
+const PL_PART_LEGACY = { '팔':['위팔 앞','위팔 뒤'], '하체':['엉덩이','허벅지'] };   // 예전(6부위) 때 저장한 이름 — 읽을 때만 새 이름으로 바꿔 써요(서버 값은 고치지 않아요)
+const PL_PART_FULL_POINTS = 5;      // 한 부위의 '꽉 찬 상태'(점). 근거가 있는 기준이 아니라 처음 잡은 눈금이에요
+const PL_PART_REPS_PER_POINT = 10;  // 주로 쓰는 부위는 10회 = 1점
+const PL_PART_SECS_PER_POINT = 30;  // 초로 재는 운동은 30초 = 1점(10회와 같은 양으로 쳐요)
+const PL_PART_HELP_RATIO = 0.5;     // 거드는 부위는 절반
 const PL_STR_CUSTOM_MAX = 30;     // 직접 정한 종목은 30개까지
 const PL_STR_NAME_MAX = 60;       // 이름 길이 한도(기록 양식은 20자, 가져오기는 40자까지 받아서 넉넉히)
 const PL_STR_PARTS = [
-  { name:'팔굽혀펴기',   main:['가슴'], help:['어깨','팔'], alias:['푸시업','푸쉬업','pushup'] },
-  { name:'윗몸일으키기', main:['코어'], help:[],            alias:['싯업','situp'] },
-  { name:'스쿼트',       main:['하체'], help:[] },
-  { name:'런지',         main:['하체'], help:[] },
-  { name:'힙 브릿지',    main:['하체'], help:[] },
-  { name:'플랭크',       main:['코어'], help:['어깨'] },
-  // 등 운동(근전도 연구로 확인한 것: 턱걸이는 등(넓은등근)이 가장 크게, 이두근이 그다음으로 쓰여요 / 로우는 등과 함께 어깨 뒤쪽·이두근도 쓰여요 /
-  // 슈퍼맨은 허리를 펴는 등 근육이 크게 쓰여요. 엉덩이 근육도 쓰이지만 '하체'로 세지는 않아요 — 윗몸일으키기의 허벅지 앞과 같은 이유)
-  { name:'턱걸이',       main:['등'],   help:['팔'],        alias:['풀업','친업','pullup','chinup'] },
-  { name:'덤벨 로우',    main:['등'],   help:['어깨','팔'], alias:['로우','원암로우','dumbbellrow'] },
-  { name:'슈퍼맨',       main:['등'],   help:[],            alias:['백익스텐션','backextension'] }
+  { name:'팔굽혀펴기',   main:['가슴'],            help:['어깨','위팔 뒤'], alias:['푸시업','푸쉬업','pushup'] },
+  { name:'윗몸일으키기', main:['코어'],            help:[],                alias:['싯업','situp'] },
+  { name:'스쿼트',       main:['허벅지'],          help:['엉덩이'] },
+  { name:'런지',         main:['허벅지','엉덩이'], help:[] },
+  { name:'힙 브릿지',    main:['엉덩이'],          help:['허벅지'] },
+  { name:'플랭크',       main:['코어'],            help:['어깨'] },
+  // 등 운동(근전도 연구로 확인한 것: 턱걸이는 등(넓은등근)이 가장 크게, 위팔 앞(이두근)이 그다음으로 쓰여요 / 로우는 등과 함께 어깨 뒤쪽·위팔 앞도 쓰여요 /
+  // 슈퍼맨은 허리를 펴는 등 근육이 크게 쓰이고 엉덩이 근육도 쓰여요. 윗몸일으키기의 허벅지 앞(고관절 굽힘근)은 '허벅지'로 세지 않아요)
+  { name:'턱걸이',       main:['등'],              help:['위팔 앞'],        alias:['풀업','친업','pullup','chinup'] },
+  { name:'덤벨 로우',    main:['등'],              help:['어깨','위팔 앞'], alias:['로우','원암로우','dumbbellrow'] },
+  { name:'슈퍼맨',       main:['등'],              help:['엉덩이'],         alias:['백익스텐션','backextension'] }
 ];
 let PL_STR_PART_MAP = null;
 function plStrKey(n){ return String(n==null?'':n).replace(/[\s\-_.·]/g,'').toLowerCase().slice(0, PL_STR_NAME_MAX); }   // 띄어쓰기·하이픈이 달라도 같은 종목으로 봐요('힙브릿지')
-function plPartNum(x){ return String(Math.round(x*10)/10); }    // 3 → "3", 2.5 → "2.5"
+function plR1(x){ return Math.round(x*10)/10; }                  // 소수 첫째 자리까지(화면에 보이는 점수는 모두 이 값이에요)
+function plPartNum(x){ return String(plR1(x)); }                 // 3 → "3", 2.5 → "2.5"
 
-// 부위 이름 목록에서 정해진 6개만, PL_PARTS 순서로 골라 새 배열로 돌려줘요(모르는 값·중복은 버려요)
-function plPartList(a){ return PL_PARTS.filter(function(p){ return Array.isArray(a) && a.indexOf(p)>=0; }); }
+// 부위 이름 목록에서 정해진 8개만, PL_PARTS 순서로 골라 새 배열로 돌려줘요(모르는 값·중복은 버려요).
+// 예전 이름('팔'·'하체')은 새 이름으로 풀어서 받아요('팔' → 위팔 앞·위팔 뒤, '하체' → 엉덩이·허벅지).
+function plPartList(a){
+  const has = Object.create(null);
+  (Array.isArray(a) ? a : []).forEach(function(p){
+    if(typeof p!=='string') return;
+    if(PL_PARTS.indexOf(p)>=0) has[p] = true;
+    else if(Object.prototype.hasOwnProperty.call(PL_PART_LEGACY, p)) PL_PART_LEGACY[p].forEach(function(q){ has[q] = true; });
+  });
+  return PL_PARTS.filter(function(p){ return has[p]; });
+}
 
 // 설정에서 읽은 '직접 정한 종목'은 믿지 않고 걸러서 새 배열로 만들어요(서버·다른 기기·손댄 값에 대비).
 // 이름이 비었거나 겹치는 것, 주로 쓰는 부위가 없는 것, 모르는 부위 이름은 버리고, 30개까지만 둬요.
@@ -3048,90 +3094,159 @@ function plStrPartsOf(name){
   return PL_STR_PART_MAP[k] || null;
 }
 
-// 최근 7일(오늘 포함, '최근 7일 중 N일'과 같은 기간)의 근력 기록을 부위별로 세어요.
-// 돌려주는 값: { known(부위를 아는 종목을 한 세트라도 했는가), unknown:[표에도 없고 직접 정하지도 않아 뺀 종목 이름], rows:[{ part, days(쓴 날 수), sets(세트 점수), done(기준 이상) }] }
-// '쓴 날'은 그날 그 부위 점수가 1점 이상인 날이에요(거드는 부위는 2세트 이상 한 날).
+// 최근 7일(오늘 포함, '최근 7일 중 N일'과 같은 기간)의 근력 기록을 부위별 점수로 세어요.
+// 종목마다 그 기록의 횟수(초)를 모두 더한 뒤 10회(30초)당 1점을 주로 쓰는 부위에, 그 절반을 거드는 부위에 더해요(한 세트든 여러 세트든 같아요).
+// 돌려주는 값: { known(부위를 아는 종목을 한 세트라도 했는가), unknown:[표에도 없고 직접 정하지도 않아 뺀 종목 이름], days:[날짜×7, 오래된 날부터 오늘까지],
+//               rows:[{ part, cells:[하루 점수×7], total(합계), full(합계가 꽉 찬 5점 이상) }] }
+// 화면에 보이는 숫자끼리 맞도록 하루 점수를 먼저 소수 첫째 자리로 맞추고, 합계는 그 값들을 더해요.
 function plStrengthParts(){
-  const start = plDaysAgo(6);
-  const score = {};
-  PL_PARTS.forEach(function(p){ score[p] = {}; });
+  const days = [], idx = Object.create(null);
+  for(let i=6;i>=0;i--){ const d = plToISO(plDaysAgo(i)); idx[d] = days.length; days.push(d); }
+  const raw = {};
+  PL_PARTS.forEach(function(p){ raw[p] = days.map(function(){ return 0; }); });
   const unknown = [];
   let known = false;
   PL_STRENGTH.forEach(function(w){
-    if(!(plFromISO(w.date)>=start)) return;
+    const di = idx[w.date];
+    if(di===undefined) return;                                                    // 최근 7일 밖
     (w.exercises||[]).forEach(function(e){
       if(!e) return;
-      const n = Array.isArray(e.sets) ? e.sets.filter(function(v){ return Number(v)>0; }).length : 0;     // 횟수(초)를 적은 세트만 세요
-      if(!n) return;
+      const sets = plCleanSets(e.sets);                                          // 횟수(초)를 적은 세트만 세요
+      if(!sets.length) return;
       const nm = String(e.name==null ? '' : e.name).trim();
-      if(!nm) return;                                                    // 이름이 없는 종목은 보여 줄 것도 셀 것도 없어요
+      if(!nm) return;                                                            // 이름이 없는 종목은 보여 줄 것도 셀 것도 없어요
       const info = plStrPartsOf(nm);
       if(!info){ if(unknown.indexOf(nm)<0) unknown.push(nm); return; }
       known = true;
-      info.main.forEach(function(p){ score[p][w.date] = (score[p][w.date]||0) + n; });
-      info.help.forEach(function(p){ score[p][w.date] = (score[p][w.date]||0) + n*0.5; });
+      const pts = plSum(sets) / (plUnitOf(e)==='초' ? PL_PART_SECS_PER_POINT : PL_PART_REPS_PER_POINT);
+      info.main.forEach(function(p){ raw[p][di] += pts; });
+      info.help.forEach(function(p){ raw[p][di] += pts*PL_PART_HELP_RATIO; });
     });
   });
   const rows = PL_PARTS.map(function(p){
-    let days = 0, sets = 0;
-    Object.keys(score[p]).forEach(function(d){ sets += score[p][d]; if(score[p][d]>=1) days++; });
-    return { part:p, days:days, sets:sets, done:days>=PL_PART_GOAL_DAYS };
+    const cells = raw[p].map(plR1);
+    const total = plR1(plSum(cells));
+    return { part:p, cells:cells, total:total, full:total>=PL_PART_FULL_POINTS };
   });
-  return { known:known, unknown:unknown, rows:rows };
+  return { known:known, unknown:unknown, days:days, rows:rows };
 }
 
-// 보기 방식(막대 / 6각형). 이 기기에만 저장해요(서버에는 안 감, 이상한 값은 막대, 저장이 막혀도 동작, 둘러보기 중에는 저장 안 함).
+// 보기 방식(막대 / 8각형 / 일별). 이 기기에만 저장해요(서버에는 안 감, 이상한 값은 막대, 저장이 막혀도 동작, 둘러보기 중에는 저장 안 함).
 let PL_PARTS_VIEW = null;
 function plPartsView(){
   if(PL_PARTS_VIEW===null){
     let v = null;
     try{ v = localStorage.getItem('pl-parts-view'); }catch(e){}
-    PL_PARTS_VIEW = (v==='radar') ? 'radar' : 'bars';
+    PL_PARTS_VIEW = (v==='radar' || v==='daily') ? v : 'bars';
   }
   return PL_PARTS_VIEW;
 }
 function plSetPartsView(v){
-  if(v!=='bars' && v!=='radar') return;
+  if(v!=='bars' && v!=='radar' && v!=='daily') return;
   PL_PARTS_VIEW = v;
   if(!PL_DEMO){ try{ localStorage.setItem('pl-parts-view', v); }catch(e){} }
   plRenderStrengthParts();
+  plChartFit();
   const b = document.querySelector('#pl-str-parts [data-view="'+v+'"]');     // 다시 그려도 누르던 단추에 포커스를 둬요(키보드·화면 읽기)
   if(b){ try{ b.focus({ preventScroll:true }); }catch(e){} }
 }
 
 function plPartSay(x){
-  return x.part+': 최근 7일 중 '+x.days+'일, '+plPartNum(x.sets)+'세트'+(x.done ? '. 기준인 주 '+PL_PART_GOAL_DAYS+'일을 채웠어요' : '')+'.';
+  return x.part+': 최근 7일 '+plPartNum(x.total)+'점'+(x.full ? '. 꽉 찬 '+PL_PART_FULL_POINTS+'점을 채웠어요' : '')+'.';
 }
-// 막대: 부위마다 '이름 ····· 2/2일 · 6세트 ✓' 한 줄 + 막대(막대 끝 = 주 2일)
+// 막대: 부위마다 '이름 ····· 3.5점 ✓' 한 줄 + 막대(막대 끝 = 5점)
 function plPartsBarsHTML(r){
-  const goal = PL_PART_GOAL_DAYS;
-  return '<ul class="part-list" role="list" aria-label="부위별로 쓴 날 수와 세트 수">'+r.rows.map(function(x){
+  const full = PL_PART_FULL_POINTS;
+  return '<ul class="part-list" role="list" aria-label="부위별 최근 7일 점수">'+r.rows.map(function(x){
     return '<li class="part-row">'+
       '<div class="goal-row" aria-hidden="true"><span class="part-name">'+x.part+'</span>'+
-        '<span><span class="nb">'+x.days+'/'+goal+'일 ·</span> <span class="nb">'+plPartNum(x.sets)+'세트</span>'+(x.done ? ' <span class="part-ok">✓</span>' : '')+'</span></div>'+
-      '<div class="goal-bar" aria-hidden="true"><span style="width:'+Math.min(100, x.days/goal*100)+'%;background:var(--purple)"></span></div>'+
+        '<span><span class="nb">'+plPartNum(x.total)+'점</span>'+(x.full ? ' <span class="part-ok">✓</span>' : '')+'</span></div>'+
+      '<div class="goal-bar" aria-hidden="true"><span style="width:'+Math.min(100, x.total/full*100)+'%;background:var(--purple)"></span></div>'+
       '<span class="sr-only">'+plPartSay(x)+'</span></li>';
-  }).join('')+'</ul>';
+  }).join('')+'</ul>'+
+  '<p class="parts-cap">막대 끝은 '+full+'점이에요. '+full+'점이 넘으면 막대는 끝까지 차고, 숫자는 그대로 보여요.</p>';
 }
-// 6각형: 같은 값(쓴 날 ÷ 주 2일, 최대 100%)을 꼭짓점마다 그려요. 바깥 테두리 = 주 2일, 안쪽 테두리 = 1일.
-// 글자는 SVG 안이 아니라 HTML이라야 글자 크기 설정을 따라가요. 꼭짓점 이름·값은 격자(grid)로 가장자리에 붙여서 글자가 커져도 겹치지 않아요.
+// 8각형: 같은 값(합계 ÷ 5점, 최대 100%)을 꼭짓점마다 그려요. 바깥 테두리 = 5점, 안쪽 테두리 = 2.5점. 위에서 시계 방향으로 PL_PARTS 순서(가슴·어깨·위팔 앞·위팔 뒤·등·코어·엉덩이·허벅지)예요.
+// 글자는 SVG 안이 아니라 HTML이라야 글자 크기 설정을 따라가요. 꼭짓점 이름·값은 3×3 격자의 가장자리에 붙이고 가운데 칸에 그림을 끼워서 글자가 커져도 겹치지 않아요.
 function plPartsRadarHTML(r){
-  const goal = PL_PART_GOAL_DAYS;
-  const cx = 43.3, cy = 50, R = 50;                       // 꼭짓점이 위·아래인 정육각형: 너비 86.6 × 높이 100
-  const ang = [-90, -30, 30, 90, 150, 210];               // 위에서 시계 방향으로 60°씩 = PL_PARTS 순서(가슴·어깨·팔·코어·하체·등)
-  const xy = function(k, v){ const a = ang[k]*Math.PI/180; return [cx + R*v*Math.cos(a), cy + R*v*Math.sin(a)]; };
+  const full = PL_PART_FULL_POINTS, n = PL_PARTS.length;
+  const cx = 50, cy = 50, R = 50;                              // 꼭짓점이 위·아래·양옆에 오는 정팔각형(너비·높이 100)
+  const xy = function(k, v){ const a = (-90 + 360/n*k)*Math.PI/180; return [cx + R*v*Math.cos(a), cy + R*v*Math.sin(a)]; };
   const pts = function(vs){ return vs.map(function(v,k){ const p = xy(k,v); return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' '); };
-  const vals = r.rows.map(function(x){ return Math.min(1, x.days/goal); });
-  const rings = [1, 0.5].map(function(v){ return '<polygon class="pr-ring" points="'+pts([v,v,v,v,v,v])+'"/>'; }).join('');
-  const axes = ang.map(function(_,k){ const p = xy(k,1); return '<line class="pr-axis" x1="'+cx+'" y1="'+cy+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'"/>'; }).join('');
-  const dots = vals.map(function(v,k){ const p = xy(k,v); return '<circle class="pr-dot" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="2.6"/>'; }).join('');
-  const svg = '<svg class="pr-svg" viewBox="0 0 86.6 100" aria-hidden="true" focusable="false">'+rings+axes+'<polygon class="pr-area" points="'+pts(vals)+'"/>'+dots+'</svg>';
-  const cls = ['pr-top','pr-ur','pr-lr','pr-bot','pr-ll','pr-ul'];
+  const vals = r.rows.map(function(x){ return Math.min(1, x.total/full); });
+  const ring = function(v){ return pts(PL_PARTS.map(function(){ return v; })); };
+  const rings = [1, 0.5].map(function(v){ return '<polygon class="pr-ring" points="'+ring(v)+'"/>'; }).join('');
+  const axes = PL_PARTS.map(function(_,k){ const p = xy(k,1); return '<line class="pr-axis" x1="'+cx+'" y1="'+cy+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'"/>'; }).join('');
+  const dots = vals.map(function(v,k){ const p = xy(k,v); return '<circle class="pr-dot" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="2.4"/>'; }).join('');
+  const svg = '<svg class="pr-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+rings+axes+'<polygon class="pr-area" points="'+pts(vals)+'"/>'+dots+'</svg>';
+  const cls = ['pr-n','pr-ne','pr-e','pr-se','pr-s','pr-sw','pr-w','pr-nw'];
   const lbls = r.rows.map(function(x,k){
-    return '<div class="pr-lbl '+cls[k]+'"><b>'+x.part+'</b><span class="nb">'+x.days+'/'+goal+'일'+(x.done ? ' <span class="part-ok">✓</span>' : '')+'</span></div>';
+    return '<div class="pr-lbl '+cls[k]+'"><b>'+x.part+'</b><span class="nb">'+plPartNum(x.total)+'점'+(x.full ? ' <span class="part-ok">✓</span>' : '')+'</span></div>';
   }).join('');
-  const say = '부위별로 최근 7일 중 쓴 날 수를 6각형으로 나타낸 그림이에요. 바깥 테두리는 주 '+goal+'일이에요. '+r.rows.map(plPartSay).join(' ');
-  return '<div class="parts-radar" role="img" aria-label="'+plEsc(say)+'">'+lbls+svg+'</div>';
+  const say = '부위별로 최근 7일 점수를 8각형으로 나타낸 그림이에요. 바깥 테두리는 '+full+'점이에요. '+r.rows.map(plPartSay).join(' ');
+  return '<div class="parts-radar" role="img" aria-label="'+plEsc(say)+'">'+lbls+svg+'</div>'+
+    '<p class="parts-cap">바깥쪽일수록 최근 7일에 그 부위를 많이 썼어요. 바깥 테두리는 '+full+'점이에요.</p>';
+}
+// 일별: 부위(8줄) × 최근 7일(7칸) 표. 칸의 숫자 = 그날 쌓인 점수, 오른쪽 = 7일 합계, 색이 진할수록 그날 점수가 높아요(보라 한 가지 색).
+// 칸이 좁아 숫자가 안 들어가면(큰 글자·좁은 화면) 그 칸의 숫자만 숨겨요(plPartsDailyFit). 날짜 쪽을 누르면 그날 쓴 부위가 아래 글에 나와요. 저장하는 것은 없어요.
+function plPartsDailyHTML(r){
+  const lv = function(v){ return v<=0 ? '' : v<1 ? ' l1' : v<2 ? ' l2' : v<3 ? ' l3' : ' l4'; };
+  const last = r.days.length-1;
+  const said = r.days.map(function(iso, i){
+    const items = r.rows.filter(function(x){ return x.cells[i]>0; }).map(function(x){ return x.part+' '+plPartNum(x.cells[i])+'점'; });
+    return plDayLabel(iso)+': '+(items.length ? items.join(' · ') : '쓴 부위 없음');
+  });
+  const head = '<span class="pd-corner"></span>'+r.days.map(function(iso,i){
+    const d = plFromISO(iso);
+    return '<span class="pd-h'+(i===last ? ' today' : '')+'" data-d="'+i+'" data-say="'+plEsc(said[i])+'"><span class="pd-wd">'+PL_WD[d.getDay()]+'</span><span class="pd-dt">'+d.getDate()+'</span></span>';
+  }).join('')+'<span class="pd-h pd-sum">합계</span>';
+  const body = r.rows.map(function(x,k){
+    return '<div class="pd-row" style="--o:'+(k+1)+'"><span class="pd-n">'+x.part+'</span>'+
+      x.cells.map(function(c,i){ return '<span class="pd-c'+lv(c)+'" data-d="'+i+'">'+(c>0 ? '<span>'+plPartNum(c)+'</span>' : '')+'</span>'; }).join('')+
+      '<span class="pd-t'+(x.total>0 ? '' : ' z')+'">'+plPartNum(x.total)+(x.full ? ' <span class="part-ok">✓</span>' : '')+'</span></div>';
+  }).join('');
+  const say = '부위별로 최근 7일 하루 점수예요. '+r.rows.map(function(x){
+    const parts = r.days.map(function(iso,i){ return x.cells[i]>0 ? plDayLabel(iso)+' '+plPartNum(x.cells[i])+'점' : ''; }).filter(Boolean);
+    return x.part+': '+(x.total>0 ? '합계 '+plPartNum(x.total)+'점('+parts.join(', ')+')' : '0점')+(x.full ? ', 꽉 찬 '+PL_PART_FULL_POINTS+'점을 채웠어요' : '')+'.';
+  }).join(' ');
+  const def = '칸의 숫자는 그날 쌓인 점수예요(합계가 '+PL_PART_FULL_POINTS+'점이 되면 ✓). 날짜를 누르면 그날 쓴 부위가 나와요.';
+  return '<div class="parts-daily"><div role="img" aria-label="'+plEsc(say)+'"><div class="pd-grid" aria-hidden="true" onclick="plPartsDayPick(event)">'+head+body+'</div></div>'+
+    '<p class="parts-cap pd-cap" data-def="'+plEsc(def)+'">'+plEsc(def)+'</p></div>';
+}
+// 날짜 머리글이나 칸을 누르면 그 날이 골라지고 그날 쓴 부위가 아래 글에 나와요. 같은 날을 다시 누르면 처음 글로 돌아가요. 이름·합계 칸은 무시해요.
+function plPartsDayPick(ev){
+  const grid = ev.currentTarget;
+  const t = (ev.target && ev.target.closest) ? ev.target.closest('[data-d]') : null;
+  if(!t || !grid.contains(t)) return;
+  const k = t.getAttribute('data-d');
+  const head = grid.querySelector('.pd-h[data-d="'+k+'"]');
+  if(!head) return;
+  const was = head.classList.contains('sel');
+  Array.prototype.forEach.call(grid.querySelectorAll('.sel'), function(el){ el.classList.remove('sel'); });
+  if(!was) Array.prototype.forEach.call(grid.querySelectorAll('[data-d="'+k+'"]'), function(el){ el.classList.add('sel'); });
+  const cap = grid.closest('.parts-daily').querySelector('.pd-cap');
+  if(cap) cap.textContent = was ? cap.getAttribute('data-def') : head.getAttribute('data-say');
+}
+// 칸이 너무 좁으면(큰 글자·좁은 화면: 칸 폭이 글자 크기의 1.8배보다 작을 때) 부위 이름·합계를 윗줄에, 칸 7개를 아랫줄에 두는 좁은 배치(.compact)로 바꾸고,
+// 그래도 안 들어가는 숫자만 숨겨요. 날짜 숫자가 칸보다 넓으면 요일만 남겨요. 내용은 그림 이름표와 아래 글에 모두 있어요.
+// 접혀 있거나 안 보이면 폭이 0이라 못 재요(보이게 될 때 plChartFit이 다시 재요).
+function plPartsDailyFit(root){
+  const grid = root.querySelector('.pd-grid');
+  if(!grid) return;
+  grid.classList.remove('compact');
+  grid.querySelectorAll('.pd-c').forEach(function(c){ c.classList.remove('nonum'); });
+  grid.querySelectorAll('.pd-h').forEach(function(h){ h.classList.remove('nodate'); });
+  const c0 = grid.querySelector('.pd-c');
+  if(!c0 || !(c0.getBoundingClientRect().width>0)) return;
+  const fs = parseFloat(getComputedStyle(c0).fontSize) || 12;
+  if(c0.getBoundingClientRect().width < fs*1.8) grid.classList.add('compact');
+  grid.querySelectorAll('.pd-c > span').forEach(function(s){
+    if(s.offsetWidth > s.parentNode.clientWidth) s.parentNode.classList.add('nonum');
+  });
+  grid.querySelectorAll('.pd-h[data-d]').forEach(function(h){
+    const d = h.querySelector('.pd-dt');
+    if(d && d.offsetWidth > h.clientWidth) h.classList.add('nodate');
+  });
 }
 
 let PL_PARTS_UNK = [];      // 지금 화면에 보이는 '부위를 모르는 종목' 이름(누른 자리 번호로 찾아요 — 이름을 onclick 글자에 넣지 않으려고)
@@ -3146,18 +3261,18 @@ function plRenderStrengthParts(){
   PL_PARTS_MINE = mine;
   if(!r.known && !r.unknown.length){ wrap.innerHTML = ''; PL_PARTS_UNK = []; return; }      // 최근 7일에 근력 기록이 없으면 칸 전체를 숨겨요
   const wasOpen = !!wrap.querySelector('.parts-how[open]');              // 보기·기간 단추를 눌러 다시 그려도 펼친 '계산 기준'은 그대로 둬요
-  const goal = PL_PART_GOAL_DAYS;
+  const full = PL_PART_FULL_POINTS;
   const view = r.known ? plPartsView() : 'bars';
   PL_PARTS_UNK = r.unknown.slice(0, 10);
   const seg = r.known
-    ? '<div class="range-seg parts-view" role="group" aria-label="보기 방식">'+['bars','radar'].map(function(v){
-        const on = (v===view);
-        return '<button type="button" data-view="'+v+'"'+(on ? ' class="sel"' : '')+' aria-pressed="'+(on ? 'true' : 'false')+'" onclick="plSetPartsView(\''+v+'\')">'+(v==='bars' ? '막대' : '6각형')+'</button>';
+    ? '<div class="range-seg parts-view" role="group" aria-label="보기 방식">'+[['bars','막대'],['radar','8각형'],['daily','일별']].map(function(v){
+        const on = (v[0]===view);
+        return '<button type="button" data-view="'+v[0]+'"'+(on ? ' class="sel"' : '')+' aria-pressed="'+(on ? 'true' : 'false')+'" onclick="plSetPartsView(\''+v[0]+'\')">'+v[1]+'</button>';
       }).join('')+'</div>'
     : '';
-  const visual = r.known ? (view==='radar' ? plPartsRadarHTML(r) : plPartsBarsHTML(r)) : '';
+  const visual = r.known ? (view==='radar' ? plPartsRadarHTML(r) : view==='daily' ? plPartsDailyHTML(r) : plPartsBarsHTML(r)) : '';
   // 아직 안 쓴 부위·부위를 모르는 종목은 사실만 알려요(모자라다·경고 같은 말은 쓰지 않아요)
-  const idle = r.known ? r.rows.filter(function(x){ return x.sets===0; }).map(function(x){ return x.part; }) : [];
+  const idle = r.known ? r.rows.filter(function(x){ return x.total===0; }).map(function(x){ return x.part; }) : [];
   const foot = idle.length ? '<p class="parts-foot">아직 쓰지 않은 부위: '+idle.join(', ')+'</p>' : '';
   const unk = PL_PARTS_UNK.length
     ? '<div class="parts-unk"><p class="parts-foot">부위를 몰라 계산에서 뺀 종목이에요. 부위를 정하면 계산에 넣어요.</p>'+
@@ -3176,14 +3291,13 @@ function plRenderStrengthParts(){
       }).join('')+'</ul>'
     : '';
   const how = '<details class="parts-how"'+(wasOpen ? ' open' : '')+'><summary>계산 기준 보기</summary><div class="parts-how-body">'+
-    '<p>운동 종류마다 주로 쓰는 부위와 거드는 부위를 정해 두었어요. 한 세트를 하면 주로 쓰는 부위는 1세트, 거드는 부위는 0.5세트로 세요. 무게는 적지 않아서 쓰지 않아요.</p>'+
+    '<p>운동 종류마다 주로 쓰는 부위와 거드는 부위를 정해 두었어요. 10회를 하면 주로 쓰는 부위에는 1점, 거드는 부위에는 0.5점이 쌓여요(예: 팔굽혀펴기 10회 = 가슴 1점, 어깨·위팔 뒤 0.5점씩). 초로 재는 운동(플랭크)은 30초를 10회로 세요. 세트를 나눠 했든 하루에 여러 번 나눠 했든 횟수를 모두 더해서 세요. 무게는 적지 않아서 쓰지 않아요.</p>'+
     '<ul class="parts-map">'+map+'</ul>'+mineHtml+
-    '<p>\'쓴 날\'은 그날 그 부위가 1세트 이상으로 세어진 날이에요. 거드는 부위는 2세트 이상 한 날이 돼요. 푸시업·싯업처럼 같은 뜻의 이름은 같은 종목으로 봐요.</p>'+
-    '<p>막대 끝(6각형은 가장 바깥 테두리)은 주 '+goal+'일이에요. 세계보건기구(WHO)는 주요 근육을 쓰는 근력운동을 주 2일 이상, 한국인을 위한 신체활동지침도 성인에게 근력운동을 주 2일 이상 권해서 정했어요. 근육을 키우는 것이 목표라면 부위당 주 10세트 안팎이 한 기준이에요(미국스포츠의학회 2026 지침 요약).</p>'+
-    '<p>운동 종류별 사용 부위를 어림해 센 값이에요. 같은 운동도 자세에 따라 달라지고, 실제 근육이 얼마나 자랐는지나 운동 효과를 잰 값은 아니에요. 표에 없는 종목은 \'부위 정하기\'로 직접 정해 넣을 수 있고(설정에 저장돼요), 정하지 않으면 계산에서 빼요. 훌라후프 같은 유산소는 넣지 않아요.</p>'+
+    '<p>최근 7일(오늘 포함)에 쌓인 점수를 부위별로 더해요. '+full+'점은 한 부위가 \'꽉 찬 상태\'예요(주로 쓰는 부위라면 50회쯤). 보기 쉽게 이 앱이 처음 잡은 눈금이고, 운동 효과나 근육이 자라는 양을 근거로 한 기준은 아니에요. '+full+'점이 넘으면 막대와 8각형은 끝까지 찬 채로 두고 숫자만 그대로 세요. 참고로 세계보건기구(WHO)와 한국인을 위한 신체활동지침은 성인에게 근력운동을 주 2일 이상 권해요.</p>'+
+    '<p>푸시업·싯업처럼 같은 뜻의 이름은 같은 종목으로 봐요. 운동 종류별 사용 부위를 어림해 센 값이에요. 같은 운동도 자세에 따라 달라지고, 실제 근육이 얼마나 자랐는지나 운동 효과를 잰 값은 아니에요. 표에 없는 종목은 \'부위 정하기\'로 직접 정해 넣을 수 있고(설정에 저장돼요), 정하지 않으면 계산에서 빼요. 훌라후프 같은 유산소는 넣지 않아요.</p>'+
     '</div></details>';
   wrap.innerHTML = '<div class="sec-label" role="heading" aria-level="2">이번 주 쓴 부위</div>'+
-    '<div class="chart-card"><p class="parts-sub">근력 기록 기준 · 최근 7일 · '+(view==='radar' ? '바깥 테두리는' : '막대 끝은')+' 부위마다 주 '+goal+'일</p>'+seg+visual+foot+unk+how+'</div>';
+    '<div class="chart-card"><p class="parts-sub">근력 기록 기준 · 최근 7일 · 10회 = 주로 쓰는 부위 1점, 거드는 부위 0.5점</p>'+seg+visual+foot+unk+how+'</div>';
 }
 
 // ── 부위 정하기(직접 입력한 종목): 주로 쓰는 부위·거드는 부위를 골라 설정(settings.strParts)에 저장해요 ─────────
@@ -6485,6 +6599,7 @@ function plChartFit(){
   document.querySelectorAll('.ch-read[data-ch]').forEach(plChartFitRead);
   document.querySelectorAll('.ch-xs').forEach(plChartFitXs);
   document.querySelectorAll('.blk-chart').forEach(plBlkFit);
+  document.querySelectorAll('.parts-daily').forEach(plPartsDailyFit);
 }
 function plChartUnpick(id){
   const plot = document.querySelector('.ch-plot[data-ch="'+id+'"]');

@@ -2206,7 +2206,7 @@ def t_chart_xlabels_no_overlap(env):
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# 5. 근력: 이번 주 쓴 부위(어림 계산) · 계산 기준 보기 / 새해에 발견한 날짜 줄 넘침
+# 5. 근력: 이번 주 쓴 부위(점수로 어림 계산) · 계산 기준 보기 / 새해에 발견한 날짜 줄 넘침
 # ════════════════════════════════════════════════════════════════════════════
 def str_rec(days_ago, exercises, n=0):
     """days_ago일 전의 가짜 근력 기록. exercises = [(이름, 세트 목록, 단위), …]"""
@@ -2241,6 +2241,7 @@ PARTS_JS = """()=>{
     head: (w.querySelector('[role=heading]') || {}).textContent || '',
     level: (w.querySelector('[role=heading]') || { getAttribute(){ return null } }).getAttribute('aria-level'),
     foot: Array.from(w.querySelectorAll('.parts-foot')).map(e => e.textContent.trim()),
+    caps: Array.from(w.querySelectorAll('.parts-cap')).map(e => e.textContent.trim()),
     hasHow: !!how, howOpen: !!(how && how.open),
     howItems: how ? Array.from(how.querySelectorAll('.parts-map li')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()) : [],
     imgs: w.querySelectorAll('img').length,
@@ -2249,6 +2250,7 @@ PARTS_JS = """()=>{
     mine: Array.from(w.querySelectorAll('.parts-mine li')).map(li => li.textContent.replace(/\\s+/g, ' ').trim()),
     view: (w.querySelector('.parts-view button.sel') || { getAttribute(){ return null } }).getAttribute('data-view'),
     radar: !!w.querySelector('.parts-radar'),
+    daily: !!w.querySelector('.parts-daily'),
     sub: (w.querySelector('.parts-sub') || {}).textContent || '' };
 }"""
 
@@ -2257,42 +2259,52 @@ def read_parts(page):
     return page.evaluate(PARTS_JS)
 
 
+def widths(r):
+    """막대 길이(%)를 숫자로(어림 계산 때문에 글자가 '45.99999%'처럼 나올 수 있어요)."""
+    return [round(float(x['w'].rstrip('%')), 2) for x in r['rows']]
+
+
 PARTS_BANNED = ['부족', '나쁘', '위험', '경고', '모자라', '실패', '게으', '못 했', '더 해야', '해야 해요']    # 판단하는 말은 쓰지 않습니다(스트라바에서도 '기분 나쁘다'는 의견)
+PART_NAMES = ['가슴', '어깨', '위팔 앞', '위팔 뒤', '등', '코어', '엉덩이', '허벅지']
 
 
-@test('이번 주 쓴 부위: 최근 7일의 근력 기록을 부위별 쓴 날·세트로 세어 근력 기록 위에 막대로 보이고, 계산 기준은 접어 둔 채 표로 알려 줍니다')
+@test('이번 주 쓴 부위: 최근 7일의 근력 기록을 부위별 점수(10회=1점)로 세어 근력 기록 위에 막대로 보이고, 계산 기준은 접어 둔 채 표로 알려 줍니다')
 def t_parts_calc_display(env):
-    recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]),
-            str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
-            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('덤벨 컬', [5, 5], '회')]),
-            str_rec(8, [('스쿼트', [20] * 5, '회')]),                                  # 7일 밖 → 세지 않음
+    recs = [str_rec(6, [('팔굽혀펴기', [20, 20, 10], '회')]),                                        # 50회 → 가슴 5 · 어깨 2.5 · 위팔 뒤 2.5
+            str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),                                     # 90회 → 코어 9
+            str_rec(2, [('팔굽혀펴기', [20, 10], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('덤벨 컬', [5, 5], '회')]),   # 30회 → 가슴 3 · 어깨 1.5 · 위팔 뒤 1.5 / 80회 → 허벅지 8 · 엉덩이 4
+            str_rec(8, [('스쿼트', [20] * 5, '회')]),                                               # 7일 밖 → 세지 않음
             blank('w_1700000100001_h', iso(today_kst() - datetime.timedelta(days=1)), '훌라후프', 30)]   # 유산소 → 세지 않음
     page = parts_page(env, recs)
     r = read_parts(page)
     check(not r['empty'], '최근 7일에 근력 기록이 있으면 칸이 보여야 합니다')
     eq(r['head'], '이번 주 쓴 부위', '구역 제목')
     eq(r['level'], '2', '제목 수준(화면 읽기)')
-    eq([(x['part'], x['val'], x['w']) for x in r['rows']], [
-        ('가슴', '2/2일 · 6세트 ✓', '100%'), ('어깨', '2/2일 · 3세트 ✓', '100%'), ('팔', '2/2일 · 3세트 ✓', '100%'),
-        ('코어', '1/2일 · 3세트', '50%'), ('하체', '1/2일 · 4세트', '50%'), ('등', '0/2일 · 0세트', '0%')], '부위별 쓴 날·세트·막대 길이')
+    eq(r['sub'], '근력 기록 기준 · 최근 7일 · 10회 = 주로 쓰는 부위 1점, 거드는 부위 0.5점', '카드 위 한 줄(점수 규칙)')
+    eq([(x['part'], x['val']) for x in r['rows']], [
+        ('가슴', '8점 ✓'), ('어깨', '4점'), ('위팔 앞', '0점'), ('위팔 뒤', '4점'),
+        ('등', '0점'), ('코어', '9점 ✓'), ('엉덩이', '4점'), ('허벅지', '8점 ✓')], '부위별 점수')
+    eq(widths(r), [100, 80, 0, 80, 0, 100, 80, 100], '막대 길이(끝 = 5점, 넘으면 끝까지)')
     check(all('var(--purple)' in x['bg'] for x in r['rows']), '막대는 근력 색(보라)이어야 합니다(초록은 목표 달성, 강도 색은 쓰지 않음)')
-    eq([x['say'] for x in r['rows']][::3], ['가슴: 최근 7일 중 2일, 6세트. 기준인 주 2일을 채웠어요.', '코어: 최근 7일 중 1일, 3세트.'], '화면 읽기 문장')
-    eq(r['rows'][5]['say'], '등: 최근 7일 중 0일, 0세트.', '화면 읽기 문장(안 쓴 부위)')
+    eq([x['say'] for x in r['rows']][:3], ['가슴: 최근 7일 8점. 꽉 찬 5점을 채웠어요.', '어깨: 최근 7일 4점.', '위팔 앞: 최근 7일 0점.'], '화면 읽기 문장')
     check(all(x['hidden'] for x in r['rows']), '보이는 막대·숫자는 aria-hidden 이어야 합니다(말로 풀어 쓴 글을 따로 둠)')
-    eq(r['foot'][0], '아직 쓰지 않은 부위: 등', '안 쓴 부위 줄')
+    eq(r['foot'][0], '아직 쓰지 않은 부위: 위팔 앞, 등', '안 쓴 부위 줄')
     eq(r['unk'], ['덤벨 컬'], '부위를 몰라 뺀 종목')
     eq(r['unkLabels'], ['덤벨 컬 부위 정하기'], '부위 정하기 단추 이름표')
     check('부위를 몰라 계산에서 뺀 종목' in r['foot'][1], '뺀 종목 안내 글: ' + str(r['foot']))
+    eq(r['caps'], ['막대 끝은 5점이에요. 5점이 넘으면 막대는 끝까지 차고, 숫자는 그대로 보여요.'], '막대 아래 글')
     eq(r['view'], 'bars', '처음 보기 방식은 막대')
     for w_ in PARTS_BANNED:
         check(w_ not in r['text'], f'판단하는 말("{w_}")을 쓰면 안 됩니다: {r["text"][:80]}')
     check('운동 효과를 잰 값은 아니에요' in r['text'], '효과를 잰 값이 아니라는 안내가 있어야 합니다')
-    check('주 2일' in r['text'] and '세계보건기구' in r['text'] and '한국인을 위한 신체활동지침' in r['text'], '기준선(주 2일)의 근거가 적혀 있어야 합니다')
+    check('꽉 찬 상태' in r['text'] and '처음 잡은 눈금' in r['text'], '5점은 근거 있는 기준이 아니라 처음 잡은 눈금이라고 적혀 있어야 합니다')
+    check('주 2일' in r['text'] and '세계보건기구' in r['text'] and '한국인을 위한 신체활동지침' in r['text'], '참고로 든 기준(주 2일)의 출처가 적혀 있어야 합니다')
+    check('10회를 하면 주로 쓰는 부위에는 1점' in r['text'] and '30초를 10회로' in r['text'], '계산 규칙(10회=1점, 초는 30초=10회)이 글로 적혀 있어야 합니다')
     # 계산 기준: 접혀 있고, 표에는 기본 종목이 모두 나옵니다
     check(r['hasHow'] and not r['howOpen'], '계산 기준은 접힌 채로 시작해야 합니다')
     eq(len(r['howItems']), 9, '계산 기준 표 줄 수')
-    eq(r['howItems'][0], '팔굽혀펴기 주로 가슴 · 거드는 부위 어깨·팔', '표 첫 줄')
-    eq(r['howItems'][-3:], ['턱걸이 주로 등 · 거드는 부위 팔', '덤벨 로우 주로 등 · 거드는 부위 어깨·팔', '슈퍼맨 주로 등'], '등 운동 표 줄')
+    eq(r['howItems'][0], '팔굽혀펴기 주로 가슴 · 거드는 부위 어깨·위팔 뒤', '표 첫 줄')
+    eq(r['howItems'][-3:], ['턱걸이 주로 등 · 거드는 부위 위팔 앞', '덤벨 로우 주로 등 · 거드는 부위 어깨·위팔 앞', '슈퍼맨 주로 등 · 거드는 부위 엉덩이'], '등 운동 표 줄')
     presets = page.evaluate("PL_STR_PRESETS.map(p=>p.name)")
     check(all(any(it.startswith(n) for it in r['howItems']) for n in presets), '기본 종목이 계산 기준 표에 모두 있어야 합니다: ' + str(presets))
     # 자리: 근력 기록 바로 위
@@ -2312,9 +2324,9 @@ def t_parts_calc_display(env):
     page.context.close()
 
 
-@test('이번 주 쓴 부위: 계산 규칙(주로 1세트·거드는 0.5세트, 같은 날은 하루, 7일 경계, 이름 표기 차이, 잘못된 값)이 맞고 저장은 건드리지 않습니다')
+@test('이번 주 쓴 부위: 점수 규칙(하루 기록은 합산, 초는 30초=10회, 7일 경계, 이름 표기 차이, 잘못된 값, 종목 표)이 맞고 저장은 건드리지 않습니다')
 def t_parts_rules(env):
-    # ① 규칙: 1세트뿐이면 거드는 부위는 0.5세트(쓴 날 아님), 플랭크는 코어 2세트+어깨 1세트, 같은 날 기록 둘은 하루, 7일 경계(6일 전 포함·7일 전 제외)
+    # ① 규칙: 팔굽혀펴기 20회 = 가슴 2·어깨 1·위팔 뒤 1 / 플랭크 75초 = 코어 2.5·어깨 1.25(→1.3) / 같은 날 기록 둘은 합산 / 7일 경계(6일 전 포함·7일 전 제외)
     recs = [str_rec(6, [('팔굽혀펴기', [20], '회')]),
             str_rec(7, [('스쿼트', [20, 20, 20], '회')]),
             str_rec(0, [('플랭크', [40, 35], '초')]),
@@ -2325,11 +2337,15 @@ def t_parts_rules(env):
     page.wait_for_timeout(120)
     r = read_parts(page)
     eq([(x['part'], x['val']) for x in r['rows']], [
-        ('가슴', '1/2일 · 1세트'), ('어깨', '1/2일 · 1.5세트'), ('팔', '0/2일 · 0.5세트'),
-        ('코어', '1/2일 · 2세트'), ('하체', '1/2일 · 4세트'), ('등', '0/2일 · 0세트')], '규칙에 따른 값')
-    eq([x['w'] for x in r['rows']], ['50%', '50%', '0%', '50%', '50%', '0%'], '막대 길이(기준은 주 2일)')
-    eq(r['rows'][2]['say'], '팔: 최근 7일 중 0일, 0.5세트.', '0.5세트 화면 읽기 문장')
-    eq(r['foot'], ['아직 쓰지 않은 부위: 등'], '안 쓴 부위(0.5세트라도 쓴 부위는 제외)')
+        ('가슴', '2점'), ('어깨', '2.3점'), ('위팔 앞', '0점'), ('위팔 뒤', '1점'),
+        ('등', '0점'), ('코어', '2.5점'), ('엉덩이', '3점'), ('허벅지', '4점')], '규칙에 따른 점수')
+    eq(widths(r), [40, 46, 0, 20, 0, 50, 60, 80], '막대 길이(끝은 5점)')
+    eq(r['rows'][1]['say'], '어깨: 최근 7일 2.3점.', '소수 점수 화면 읽기 문장')
+    eq(r['foot'], ['아직 쓰지 않은 부위: 위팔 앞, 등'], '안 쓴 부위')
+    cells = page.evaluate("plStrengthParts().rows.map(x => [x.part, x.cells, x.total, x.full])")
+    eq([c for c in cells if c[0] in ('어깨', '허벅지', '엉덩이')],
+       [['어깨', [1, 0, 0, 0, 0, 0, 1.3], 2.3, False], ['엉덩이', [0, 0, 0, 0, 0, 3, 0], 3, False], ['허벅지', [0, 0, 0, 0, 0, 4, 0], 4, False]], '하루 점수(오래된 날부터 오늘까지)와 합계')
+    eq(page.evaluate("plStrengthParts().days"), [iso(today_kst() - datetime.timedelta(days=i)) for i in range(6, -1, -1)], '날짜 7칸(오래된 날부터 오늘까지)')
     # 보기만 하고 저장하지 않습니다(서버에 쓰는 것 없음, 보내지 못한 변경 없음)
     page.click('.parts-how > summary')
     page.click('button[data-period="month"]')
@@ -2344,17 +2360,22 @@ def t_parts_rules(env):
                                     '  스쿼트 ': '스쿼트', '런지': '런지', '플랭크': '플랭크',
                                     '풀업': '턱걸이', 'Pull-up': '턱걸이', '친업': '턱걸이', '로우': '덤벨 로우', '덤벨로우': '덤벨 로우', '백 익스텐션': '슈퍼맨',
                                     '덤벨 컬': None, '': None, '런지2': None, 'constructor': None, '__proto__': None, 'toString': None, 'hasOwnProperty': None}, '이름 → 표의 종목')
-    # ③ 표 자체: 기본 종목이 모두 있고, 부위 이름이 정해진 6개 안에 있으며, 이름·별칭이 서로 겹치지 않습니다
+    # ③ 표 자체: 종목별 부위가 정해 둔 그대로이고, 기본 종목이 모두 있으며, 부위 이름이 정해진 8개 안에 있고, 이름·별칭이 서로 겹치지 않습니다
     t_ = page.evaluate("""()=>{
       const keys = []; PL_STR_PARTS.forEach(p => { keys.push(plStrKey(p.name)); (p.alias||[]).forEach(a => keys.push(plStrKey(a))); });
       return { presets: PL_STR_PRESETS.map(p => [p.name, !!plStrPartsOf(p.name)]),
+               table: PL_STR_PARTS.map(p => [p.name, p.main, p.help]),
                parts: PL_PARTS, partsOk: PL_STR_PARTS.every(p => p.main.length>=1 && p.main.concat(p.help).every(x => PL_PARTS.indexOf(x)>=0) && p.main.every(x => p.help.indexOf(x)<0)),
-               uniq: keys.length === new Set(keys).size, goal: PL_PART_GOAL_DAYS }; }""")
+               uniq: keys.length === new Set(keys).size,
+               k: [PL_PART_FULL_POINTS, PL_PART_REPS_PER_POINT, PL_PART_SECS_PER_POINT, PL_PART_HELP_RATIO] }; }""")
     check(all(ok for _, ok in t_['presets']), '기본 종목이 계산 기준 표에 없습니다(PL_STR_PRESETS에 종목을 더하면 PL_STR_PARTS에도 더하세요): ' + str(t_['presets']))
-    eq(t_['parts'], ['가슴', '어깨', '팔', '코어', '하체', '등'], '부위 목록')
+    eq(t_['table'], [['팔굽혀펴기', ['가슴'], ['어깨', '위팔 뒤']], ['윗몸일으키기', ['코어'], []], ['스쿼트', ['허벅지'], ['엉덩이']], ['런지', ['허벅지', '엉덩이'], []],
+                     ['힙 브릿지', ['엉덩이'], ['허벅지']], ['플랭크', ['코어'], ['어깨']], ['턱걸이', ['등'], ['위팔 앞']],
+                     ['덤벨 로우', ['등'], ['어깨', '위팔 앞']], ['슈퍼맨', ['등'], ['엉덩이']]], '종목별 부위 표(바꿨다면 이 시험과 CLAUDE.md 를 함께 고치세요)')
+    eq(t_['parts'], PART_NAMES, '부위 목록(위에서 시계 방향으로 8각형 꼭짓점 순서)')
     check(t_['partsOk'], '표의 종목마다 주로 쓰는 부위가 하나 이상이고, 부위 이름이 목록 안에 있고, 주로·거드는 부위가 겹치지 않아야 합니다')
     check(t_['uniq'], '종목 이름·별칭이 서로 겹칩니다')
-    eq(t_['goal'], 2, '기준 일수(WHO·한국인을 위한 신체활동지침: 주 2일)')
+    eq(t_['k'], [5, 10, 30, 0.5], '점수 규칙 상수(꽉 찬 점수·10회당·30초당·거드는 부위 비율)')
     no_errors(page, '쓴 부위 규칙')
     page.context.close()
 
@@ -2362,14 +2383,14 @@ def t_parts_rules(env):
     page = parts_page(env, [str_rec(1, [('스쿼트', ['a', -1, 0, None], '회')])])
     check(read_parts(page)['empty'], '세트 값이 모두 잘못됐으면 칸이 보이면 안 됩니다')
     r = page.evaluate("""()=>{ PL_STRENGTH.length = 0;
-      PL_STRENGTH.push({ id:'x1', date:plToday(), type:'근력', exercises:[ { name:'스쿼트', unit:'회', sets:['a', 15, '12', -3, null] }, { name:'', unit:'회', sets:[5] }, null, { name:'런지' } ] });
+      PL_STRENGTH.push({ id:'x1', date:plToday(), type:'근력', exercises:[ { name:'스쿼트', unit:'회', sets:['a', 15, '5', -3, null] }, { name:'', unit:'회', sets:[5] }, null, { name:'런지' } ] });
       return plStrengthParts(); }""")
-    eq([(x['part'], x['sets']) for x in r['rows'] if x['sets']], [('하체', 2)], '잘못된 값은 빼고 2세트')
+    eq([(x['part'], x['total']) for x in r['rows'] if x['total']], [('엉덩이', 1), ('허벅지', 2)], '잘못된 값은 빼고 20회(허벅지 2점·엉덩이 1점)')
     eq(r['unknown'], [], '이름이 없는 종목·세트 없는 종목은 "모르는 종목"으로 치지 않습니다')
     page.context.close()
 
     # ⑤ 칸이 숨는 경우: 근력 기록이 없을 때, 7일 전 기록뿐일 때 — 바로 6일 전이면 보임
-    page = parts_page(env, make_records(30)[:0] + [blank('w_1700000100002_h', iso(today_kst()), '훌라후프', 30)])
+    page = parts_page(env, [blank('w_1700000100002_h', iso(today_kst()), '훌라후프', 30)])
     check(read_parts(page)['empty'], '근력 기록이 없으면 칸이 보이면 안 됩니다')
     page.context.close()
     page = parts_page(env, [str_rec(7, [('스쿼트', [20, 20], '회')]), str_rec(12, [('팔굽혀펴기', [10], '회')])])
@@ -2407,10 +2428,98 @@ def t_parts_rules(env):
     page.context.close()
 
 
+def ref_parts(table, recs, days):
+    """시험용 '독립 계산': 앱과 따로 파이썬으로 같은 규칙(10회=1점·거드는 0.5·초 30초=1점, 하루 점수 소수 첫째 자리)을 계산해요."""
+    import math
+    r1 = lambda x: math.floor(x * 10 + 0.5) / 10
+    raw = {p: [0.0] * len(days) for p in PART_NAMES}
+    for rec in recs:
+        if rec['date'] not in days:
+            continue
+        di = days.index(rec['date'])
+        if rec.get('type') != '근력':                                   # 유산소 기록은 세지 않아요
+            continue
+        for e in rec['exercises']:
+            sets = [float(v) for v in e['sets'] if isinstance(v, (int, float)) and v > 0]
+            if not sets or e['name'] not in table:
+                continue
+            main, help_ = table[e['name']]
+            pts = sum(sets) / (30 if e['unit'] == '초' else 10)
+            for p in main:
+                raw[p][di] += pts
+            for p in help_:
+                raw[p][di] += pts * 0.5
+    out = {}
+    for p in PART_NAMES:
+        cells = [r1(v) for v in raw[p]]
+        out[p] = (cells, r1(sum(cells)))
+    return out
+
+
+@test('부위 점수 계산: 10회=1점(거드는 부위 절반)·초는 30초=1점, 세트·기록을 나눠도 같고, 5점에서 꽉 차며, 독립 계산과 무작위 기록 40벌이 모두 같고 화면에 보이는 숫자끼리 합이 맞습니다')
+def t_parts_points_math(env):
+    import random
+    page = env.new_page(db={'logs/' + UID: make_doc([str_rec(1, [('스쿼트', [10], '회')])], [], None)}, viewport=(390, 2600))
+    calc = """(recs)=>{ PL_STRENGTH.length = 0; recs.forEach((ex, i) => PL_STRENGTH.push({ id:'x'+i, date:plToday(), type:'근력', exercises: ex }));
+        const o = {}; plStrengthParts().rows.forEach(x => { if(x.total) o[x.part] = x.total; }); return o; }"""
+    one = lambda name, sets, unit='회': [[{'name': name, 'unit': unit, 'sets': sets}]]
+    eq(page.evaluate(calc, one('스쿼트', [10])), {'허벅지': 1, '엉덩이': 0.5}, '10회 = 주로 1점·거드는 0.5점')
+    eq(page.evaluate(calc, one('스쿼트', [4, 3, 3])), {'허벅지': 1, '엉덩이': 0.5}, '세트를 나눠도 같은 점수')
+    eq(page.evaluate(calc, [[{'name': '스쿼트', 'unit': '회', 'sets': [5]}, {'name': '스쿼트', 'unit': '회', 'sets': [5]}]]), {'허벅지': 1, '엉덩이': 0.5}, '한 기록 안에 같은 종목이 둘이어도 합산')
+    eq(page.evaluate(calc, [[{'name': '스쿼트', 'unit': '회', 'sets': [5]}], [{'name': '스쿼트', 'unit': '회', 'sets': [5]}]]), {'허벅지': 1, '엉덩이': 0.5}, '같은 날 기록이 둘이어도 합산(아침·저녁에 나눠 해도 같음)')
+    eq(page.evaluate(calc, one('플랭크', [30], '초')), {'코어': 1, '어깨': 0.5}, '30초 = 1점')
+    eq(page.evaluate(calc, one('플랭크', [60], '초')), {'코어': 2, '어깨': 1}, '60초 = 2점')
+    eq(page.evaluate(calc, one('플랭크', [10], '회')), {'코어': 1, '어깨': 0.5}, '플랭크도 회로 적으면 10회 = 1점(단위를 따라가요)')
+    eq(page.evaluate(calc, one('스쿼트', [7])), {'허벅지': 0.7, '엉덩이': 0.4}, '소수 첫째 자리로(0.35 → 0.4)')
+    eq(page.evaluate(calc, one('스쿼트', [1])), {'허벅지': 0.1, '엉덩이': 0.1}, '1회라도 쌓인 점수는 0으로 사라지지 않습니다(0.05 → 0.1)')
+    eq(page.evaluate(calc, one('런지', [10])), {'허벅지': 1, '엉덩이': 1}, '주로 쓰는 부위가 둘이면 둘 다 1점')
+    # 5점에서 꽉 참: 49회 4.9점, 50회 5점(✓), 70회 7점(막대는 끝까지·숫자는 7점)
+    for reps, total, full in ((49, 4.9, False), (50, 5, True), (70, 7, True)):
+        res = page.evaluate("(n)=>{ PL_STRENGTH.length = 0; PL_STRENGTH.push({ id:'x', date:plToday(), type:'근력', exercises:[{name:'스쿼트', unit:'회', sets:[n]}] }); plRenderStrengthParts(); const x = plStrengthParts().rows.find(r => r.part==='허벅지'); return [x.total, x.full]; }", reps)
+        eq(res, [total, full], f'스쿼트 {reps}회의 허벅지 점수·꽉 참')
+    r = read_parts(page)
+    eq([(x['part'], x['val'], x['w']) for x in r['rows'] if x['part'] == '허벅지'], [('허벅지', '7점 ✓', '100%')], '5점을 넘으면 막대는 끝까지, 숫자는 그대로')
+    # 무작위 기록 40벌: 독립 계산과 같고, 합계 = 화면에 보이는 하루 점수의 합, 막대 글자·일별 표 글자도 같은 값
+    table = dict((p[0], (p[1], p[2])) for p in page.evaluate("PL_STR_PARTS.map(p => [p.name, p.main, p.help])"))
+    rng = random.Random(20270101)
+    names = list(table) + ['덤벨 컬']
+    days = [iso(today_kst() - datetime.timedelta(days=i)) for i in range(6, -1, -1)]
+    bad = []
+    for trial in range(40):
+        recs = []
+        for k in range(rng.randint(1, 8)):
+            ex = []
+            for _ in range(rng.randint(1, 4)):
+                nm = rng.choice(names)
+                unit = '초' if (nm == '플랭크' and rng.random() < 0.6) else '회'
+                ex.append((nm, [rng.choice([1, 2, 3, 5, 7, 8, 10, 12, 15, 20, 25, 30, 45, 60]) for _ in range(rng.randint(1, 5))] + ([0, -2] if rng.random() < 0.2 else []), unit))
+            recs.append(str_rec(rng.randint(0, 9), ex, n=k))
+        want = ref_parts(table, recs, days)
+        got = page.evaluate("""(recs)=>{ PL_STRENGTH.length = 0; recs.forEach(r => PL_STRENGTH.push(r)); plRenderStrengthParts();
+            const r = plStrengthParts(); const o = {}; r.rows.forEach(x => { o[x.part] = [x.cells, x.total]; });
+            const bars = Array.from(document.querySelectorAll('#pl-str-parts .part-row')).map(li => li.querySelector('.goal-row > span:last-child').textContent.replace(/\\s+/g, ' ').trim());
+            return { o, bars, known: r.known }; }""", recs)
+        if not got['known']:
+            continue
+        for p in PART_NAMES:
+            cells, total = got['o'][p]
+            if [round(c, 6) for c in cells] != [round(c, 6) for c in want[p][0]] or abs(total - want[p][1]) > 1e-9:
+                bad.append(f'시도 {trial} {p}: 앱 {cells} {total} / 독립 계산 {want[p][0]} {want[p][1]}')
+            if abs(total - round(sum(cells) * 10) / 10) > 1e-9:
+                bad.append(f'시도 {trial} {p}: 합계 {total} 가 보이는 하루 점수의 합과 다릅니다 {cells}')
+            if any(abs(c * 10 - round(c * 10)) > 1e-9 for c in cells):
+                bad.append(f'시도 {trial} {p}: 소수 첫째 자리를 넘는 값 {cells}')
+        shown = [b.replace(' ✓', '') for b in got['bars']]
+        check(shown == [('%g' % got['o'][p][1]) + '점' for p in PART_NAMES], f'시도 {trial}: 막대 옆 글자 {shown}')
+    check(not bad, '; '.join(bad[:4]))
+    no_errors(page, '점수 계산')
+    page.context.close()
+
+
 @test('이번 주 쓴 부위: 폭 390·375·320, 어두운 화면, 큰 글자에서 넘치거나 겹치지 않고, 계산 기준을 펼친 글자도 12px 이상이며 누르는 곳이 44px 이상입니다')
 def t_parts_layout(env):
-    recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]), str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
-            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('가짜로 아주 길게 지어 본 직접 입력 종목 이름입니다', [5, 5], '회')])]
+    recs = [str_rec(6, [('팔굽혀펴기', [20, 20, 10], '회')]), str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
+            str_rec(2, [('팔굽혀펴기', [20, 10], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('가짜로 아주 길게 지어 본 직접 입력 종목 이름입니다', [5, 5], '회')])]
     geo = """()=>{
       const card = document.querySelector('#pl-str-parts .chart-card'), c = card.getBoundingClientRect();
       const bad = [], inter = (a, b) => a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
@@ -2453,7 +2562,7 @@ def t_parts_layout(env):
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# 5-2. 이번 주 쓴 부위 2단계(2027-01-01): 등 운동 기본 종목 · 직접 입력 종목의 부위 정하기(설정에 저장) · 6각형 보기
+# 5-2. 이번 주 쓴 부위 2단계 이후(2027-01-01): 등 운동 기본 종목 · 직접 입력 종목의 부위 정하기(설정에 저장) · 8각형·일별 보기
 # ════════════════════════════════════════════════════════════════════════════
 def unk_recs():
     """최근 7일 기록: 스쿼트(표에 있는 종목)와 직접 입력한 '덤벨 컬'(표에 없는 종목)."""
@@ -2477,16 +2586,23 @@ def rows_of(r):
     return [(x['part'], x['val']) for x in r['rows']]
 
 
-@test('이번 주 쓴 부위: 등 운동(턱걸이·덤벨 로우·슈퍼맨)이 기본 종목에 들어 있어 등 막대가 차고, 기록하기 화면에도 단추로 나옵니다')
+def zero_rows(**kw):
+    """8부위 모두 '0점'인 줄 목록에, kw 로 준 부위(공백은 _)만 값을 바꿔서 돌려줘요."""
+    vals = dict((p, '0점') for p in PART_NAMES)
+    for k, v in kw.items():
+        vals[k.replace('_', ' ')] = v
+    return [(p, vals[p]) for p in PART_NAMES]
+
+
+@test('이번 주 쓴 부위: 등 운동(턱걸이·덤벨 로우·슈퍼맨)이 기본 종목에 들어 있어 등 점수가 쌓이고, 기록하기 화면에도 단추로 나옵니다')
 def t_parts_back_presets(env):
-    # 턱걸이 2세트 = 등 2점(주로)·팔 1점(거드는 부위 0.5×2) / 덤벨 로우 1세트 = 등 1점·어깨 0.5·팔 0.5 / 슈퍼맨 3세트 = 등 3점
-    recs = [str_rec(5, [('턱걸이', [6, 5], '회')]), str_rec(3, [('덤벨 로우', [12], '회')]), str_rec(1, [('슈퍼맨', [15, 15, 15], '회')])]
+    # 턱걸이 20회 = 등 2점·위팔 앞 1점 / 덤벨 로우 20회 = 등 2점·어깨 1점·위팔 앞 1점 / 슈퍼맨 40회 = 등 4점·엉덩이 2점
+    recs = [str_rec(5, [('턱걸이', [10, 10], '회')]), str_rec(3, [('덤벨 로우', [12, 8], '회')]), str_rec(1, [('슈퍼맨', [15, 15, 10], '회')])]
     page = parts_page(env, recs)
     r = read_parts(page)
-    eq(rows_of(r), [('가슴', '0/2일 · 0세트'), ('어깨', '0/2일 · 0.5세트'), ('팔', '1/2일 · 1.5세트'),
-                    ('코어', '0/2일 · 0세트'), ('하체', '0/2일 · 0세트'), ('등', '3/2일 · 6세트 ✓')], '등 운동으로 센 값')
-    eq([x['w'] for x in r['rows']], ['0%', '0%', '50%', '0%', '0%', '100%'], '막대 길이(등은 기준을 넘어도 막대는 끝까지)')
-    eq(r['foot'], ['아직 쓰지 않은 부위: 가슴, 코어, 하체'], '안 쓴 부위 줄(표에 있는 종목이라 "몰라서 뺀 종목"은 없어야 합니다)')
+    eq(rows_of(r), zero_rows(어깨='1점', 위팔_앞='2점', 등='8점 ✓', 엉덩이='2점'), '등 운동으로 센 점수')
+    eq(widths(r), [0, 20, 40, 0, 100, 0, 40, 0], '막대 길이(등은 기준을 넘어도 막대는 끝까지)')
+    eq(r['foot'], ['아직 쓰지 않은 부위: 가슴, 위팔 뒤, 코어, 허벅지'], '안 쓴 부위 줄(표에 있는 종목이라 "몰라서 뺀 종목"은 없어야 합니다)')
     eq(r['unk'], [], '부위를 몰라 뺀 종목')
     # 기록하기 → 근력: 등 운동 단추와 직접 입력 예시
     page.evaluate("plGoTab('add')")
@@ -2515,19 +2631,19 @@ def t_parts_back_presets(env):
 @test('부위 정하기: 직접 입력한 종목의 부위를 골라 저장하면 설정에 들어가고(다른 설정은 그대로), 다시 열어도 남으며, 고치기·지우기로 처음 상태까지 돌아옵니다')
 def t_parts_assign_flow(env):
     settings = dict(DEFAULT_SETTINGS, mainType='훌라후프', bodyGoal='lose')
-    recs = unk_recs()
+    recs = unk_recs()                         # 스쿼트 60회 = 허벅지 6·엉덩이 3 / 덤벨 컬 30회 + 20회 = 50회
     page = env.new_page(db={'logs/' + UID: make_doc(recs, [], settings)}, viewport=(390, 1800))
     page.evaluate("plGoTab('stats')")
     page.wait_for_timeout(120)
     first = read_parts(page)
     eq(first['unk'], ['덤벨 컬'], '처음에는 부위를 모르는 종목')
-    eq(rows_of(first), [('가슴', '0/2일 · 0세트'), ('어깨', '0/2일 · 0세트'), ('팔', '0/2일 · 0세트'),
-                        ('코어', '0/2일 · 0세트'), ('하체', '1/2일 · 3세트'), ('등', '0/2일 · 0세트')], '처음 값(스쿼트만 셈)')
+    eq(rows_of(first), zero_rows(엉덩이='3점', 허벅지='6점 ✓'), '처음 값(스쿼트만 셈)')
     page.evaluate("window.__fake.resetLog()")
-    # ① 열기: 제목·안내·칩 12개(주로 6 + 거드는 6), 지우기 단추는 숨김, 포커스는 화면 안으로
+    # ① 열기: 제목·안내·칩 16개(주로 8 + 거드는 8), 지우기 단추는 숨김, 포커스는 화면 안으로
     page.click('#pl-str-parts .parts-unk-list li button')
     s = sheet_state(page)
-    eq((s['open'], s['name'], s['main'], s['help'], s['chips'], s['delHidden']), (True, '덤벨 컬', [], [], 12, True), '처음 열었을 때')
+    eq((s['open'], s['name'], s['main'], s['help'], s['chips'], s['delHidden']), (True, '덤벨 컬', [], [], 16, True), '처음 열었을 때')
+    check('10회를 하면 주로 쓰는 부위는 1점, 거드는 부위는 0.5점' in page.inner_text('#pl-parts-overlay') and '30초가 10회' in page.inner_text('#pl-parts-overlay'), '부위 정하기 화면의 점수 규칙 안내')
     page.wait_for_function("document.getElementById('pl-parts-overlay').contains(document.activeElement)")
     # ② 주로 쓰는 부위 없이 저장하면 안내만 하고 서버에는 쓰지 않아요
     page.click('#pl-parts-overlay .btn-primary')
@@ -2541,10 +2657,10 @@ def t_parts_assign_flow(env):
     s = sheet_state(page); eq((s['main'], s['help']), ([], ['어깨']), '거드는 부위에 어깨')
     page.click('#pl-parts-main [data-part="어깨"]')
     s = sheet_state(page); eq((s['main'], s['help']), (['어깨'], []), '어깨를 주로 쓰는 쪽으로 누르면 옮겨 가야 합니다')
-    page.click('#pl-parts-main [data-part="팔"]')
-    s = sheet_state(page); eq((s['main'], s['help']), (['어깨', '팔'], []), '주로 쓰는 부위는 화면 순서대로')
+    page.click('#pl-parts-main [data-part="위팔 앞"]')
+    s = sheet_state(page); eq((s['main'], s['help']), (['어깨', '위팔 앞'], []), '주로 쓰는 부위는 화면 순서대로')
     page.click('#pl-parts-help [data-part="어깨"]')
-    s = sheet_state(page); eq((s['main'], s['help'], s['err']), (['팔'], ['어깨'], ''), '다시 거드는 쪽으로 옮기고, 안내는 사라져야 합니다')
+    s = sheet_state(page); eq((s['main'], s['help'], s['err']), (['위팔 앞'], ['어깨'], ''), '다시 거드는 쪽으로 옮기고, 안내는 사라져야 합니다')
     eq(page.evaluate("({p: document.activeElement.dataset.part, g: document.activeElement.parentElement.id})"), {'p': '어깨', 'g': 'pl-parts-help'}, '다시 그려도 누르던 단추에 포커스가 남아야 합니다')
     # ④ 저장 → 서버 설정에 strParts 만 더해지고 다른 설정·기록은 그대로
     page.click('#pl-parts-overlay .btn-primary')
@@ -2552,18 +2668,18 @@ def t_parts_assign_flow(env):
     page.wait_for_timeout(100)
     check(not overlay_open(page, 'pl-parts-overlay'), '저장하면 화면이 닫혀야 합니다')
     sv = server(page)
-    eq(sv['settings'].get('strParts'), [{'name': '덤벨 컬', 'main': ['팔'], 'help': ['어깨']}], '서버 설정의 strParts')
+    eq(sv['settings'].get('strParts'), [{'name': '덤벨 컬', 'main': ['위팔 앞'], 'help': ['어깨']}], '서버 설정의 strParts')
     eq({k: v for k, v in sv['settings'].items() if k != 'strParts'}, settings, '다른 설정은 그대로여야 합니다')
     eq(sorted(w['id'] for w in sv['workouts']), sorted(x['id'] for x in recs), '기록은 그대로여야 합니다')
     eq(writes(page), 1, '서버에 쓴 횟수')
     check('덤벨 컬의 부위를 저장했어요' in toast_text(page), '저장 안내: ' + toast_text(page))
     r = read_parts(page)
-    saved_rows = [('가슴', '0/2일 · 0세트'), ('어깨', '2/2일 · 2.5세트 ✓'), ('팔', '2/2일 · 5세트 ✓'), ('코어', '0/2일 · 0세트'), ('하체', '1/2일 · 3세트'), ('등', '0/2일 · 0세트')]
-    eq(rows_of(r), saved_rows, '정한 부위로 다시 센 값(주로 팔 1세트당 1점, 거드는 어깨 0.5점)')
+    saved_rows = zero_rows(어깨='2.5점', 위팔_앞='5점 ✓', 엉덩이='3점', 허벅지='6점 ✓')
+    eq(rows_of(r), saved_rows, '정한 부위로 다시 센 점수(덤벨 컬 50회: 주로 위팔 앞 5점, 거드는 어깨 2.5점)')
     eq(r['unk'], [], '더는 "몰라서 뺀 종목"이 아니어야 합니다')
     check(page.locator('#pl-str-parts .parts-unk').count() == 0, '안내 덩어리가 남았습니다')
-    eq(r['foot'], ['아직 쓰지 않은 부위: 가슴, 코어, 등'], '안 쓴 부위 줄')
-    check(len(r['mine']) == 1 and r['mine'][0].startswith('덤벨 컬 주로 팔 · 거드는 부위 어깨'), '"내가 정한 종목"에 나와야 합니다: ' + str(r['mine']))
+    eq(r['foot'], ['아직 쓰지 않은 부위: 가슴, 위팔 뒤, 등, 코어'], '안 쓴 부위 줄')
+    check(len(r['mine']) == 1 and r['mine'][0].startswith('덤벨 컬 주로 위팔 앞 · 거드는 부위 어깨'), '"내가 정한 종목"에 나와야 합니다: ' + str(r['mine']))
     # ⑤ 다시 열어도 남아 있어요
     page.reload()
     wait_ready(page)
@@ -2576,14 +2692,14 @@ def t_parts_assign_flow(env):
     page.click('#pl-str-parts .parts-how > summary')
     page.click('#pl-str-parts .parts-mine li button')
     s = sheet_state(page)
-    eq((s['open'], s['name'], s['main'], s['help'], s['delHidden']), (True, '덤벨 컬', ['팔'], ['어깨'], False), '고치기로 열었을 때(저장된 값·지우기 단추)')
-    page.click('#pl-parts-main [data-part="팔"]')
+    eq((s['open'], s['name'], s['main'], s['help'], s['delHidden']), (True, '덤벨 컬', ['위팔 앞'], ['어깨'], False), '고치기로 열었을 때(저장된 값·지우기 단추)')
+    page.click('#pl-parts-main [data-part="위팔 앞"]')
     page.click('#pl-parts-main [data-part="코어"]')
     page.click('#pl-parts-overlay .btn-primary')
     settle(page)
     eq(server(page)['settings'].get('strParts'), [{'name': '덤벨 컬', 'main': ['코어'], 'help': ['어깨']}], '고친 뒤 서버 목록(중복 없음)')
     r = read_parts(page)
-    eq(rows_of(r)[1:4] + rows_of(r)[5:], [('어깨', '2/2일 · 2.5세트 ✓'), ('팔', '0/2일 · 0세트'), ('코어', '2/2일 · 5세트 ✓'), ('등', '0/2일 · 0세트')], '고친 부위로 다시 센 값')
+    eq(rows_of(r), zero_rows(어깨='2.5점', 코어='5점 ✓', 엉덩이='3점', 허벅지='6점 ✓'), '고친 부위로 다시 센 점수')
     check(r['howOpen'], '다시 그려도 펼친 계산 기준은 그대로여야 합니다')
     # ⑦ 지우기 → 처음 화면으로 돌아와요
     page.click('#pl-str-parts .parts-mine li button')
@@ -2605,7 +2721,7 @@ def t_parts_op_merge(env):
     settings = dict(DEFAULT_SETTINGS, bodyGoal='lose')
     page = env.new_page(db={'logs/' + UID: make_doc(unk_recs(), [], settings)}, viewport=(390, 1800))
     res = page.evaluate("""() => {
-      const op = {t:'settings', value:{strParts:[{name:'덤벨 컬', main:['팔'], help:['어깨']}]}};
+      const op = {t:'settings', value:{strParts:[{name:'덤벨 컬', main:['위팔 앞'], help:['어깨']}]}};
       const undo = {t:'settings', value:{strParts:[]}};
       const mk = () => ({ workouts: JSON.parse(JSON.stringify(PL_ALL)), bodyLogs: JSON.parse(JSON.stringify(PL_BODYLOGS)), settings: JSON.parse(JSON.stringify(PL_SETTINGS)) });
       const a = mk(); const start = JSON.stringify(a);
@@ -2624,7 +2740,7 @@ def t_parts_op_merge(env):
     check(res['changed'], '변경이 아무 일도 하지 않았습니다(시험 자료 확인 필요)')
     check(res['same'], '같은 변경을 두 번 적용하면 결과가 달라집니다')
     check(res['undoSame'], '지우는 변경을 두 번 적용하면 결과가 달라집니다')
-    eq(res['strParts'], [{'name': '덤벨 컬', 'main': ['팔'], 'help': ['어깨']}], '적용한 목록')
+    eq(res['strParts'], [{'name': '덤벨 컬', 'main': ['위팔 앞'], 'help': ['어깨']}], '적용한 목록')
     eq(res['undoneParts'], [], '지운 목록')
     check(res['restSame'] and res['workoutsSame'] and res['bodySame'], '지우면 다른 설정·기록까지 원래와 같아야 합니다(되돌리기)')
     # 다른 기기가 그사이에 바꾼 나이·몸무게 목표·기록이 있어도 서버의 최신 내용 위에 strParts 만 더해져야 해요
@@ -2637,12 +2753,12 @@ def t_parts_op_merge(env):
     page.evaluate("plGoTab('stats')")
     page.wait_for_timeout(120)
     page.click('#pl-str-parts .parts-unk-list li button')
-    page.click('#pl-parts-main [data-part="팔"]')
+    page.click('#pl-parts-main [data-part="위팔 앞"]')
     page.click('#pl-parts-overlay .btn-primary')
     settle(page)
     sv = server(page)
     eq((sv['settings'].get('age'), sv['settings'].get('bodyGoal')), (51, 'gain'), '다른 기기가 바꾼 설정이 되돌아가면 안 됩니다')
-    eq(sv['settings'].get('strParts'), [{'name': '덤벨 컬', 'main': ['팔'], 'help': []}], '서버 설정의 strParts')
+    eq(sv['settings'].get('strParts'), [{'name': '덤벨 컬', 'main': ['위팔 앞'], 'help': []}], '서버 설정의 strParts')
     check(any(w['id'] == other['id'] for w in sv['workouts']), '다른 기기가 더한 기록이 사라졌습니다')
     no_errors(page, '부위 정하기 저장(서버 합치기)')
     page.context.close()
@@ -2662,6 +2778,7 @@ def t_parts_old_app_keeps_strparts(env):
     p_new.wait_for_timeout(120)
     r = read_parts(p_new)
     check('덤벨 컬' not in r['unk'] and len(r['mine']) == 1, '새 앱이 정해 둔 부위를 읽어야 합니다: ' + str(r['mine']))
+    check(r['mine'][0].startswith('덤벨 컬 주로 위팔 앞·위팔 뒤 · 거드는 부위 어깨'), '예전 이름("팔")을 새 이름으로 풀어 읽어야 합니다: ' + str(r['mine']))
     no_errors(p_new, '새 앱')
     # 예전 앱: 정해 둔 부위가 든 문서를 열어 네 화면을 다 봐도 오류가 없어요
     p_old = env.new_page(db={'logs/' + UID: doc}, root=old)
@@ -2691,30 +2808,30 @@ def t_parts_assign_guards(env):
     # ① 둘러보기: 막고 안내, 서버·이 기기에 아무것도 쓰지 않아요(보기 방식도 저장 안 함)
     page = enter_demo(env)
     keys_before = page.evaluate(LS_KEYS)
-    page.evaluate("PL_PARTS_UNK = ['덤벨 컬']; plOpenPartsEdit('u', 0); plPartsEditToggle('main', '팔')")
+    page.evaluate("PL_PARTS_UNK = ['덤벨 컬']; plOpenPartsEdit('u', 0); plPartsEditToggle('main', '위팔 앞')")
     page.evaluate("async () => { await plSavePartsEdit(); }")
     check('저장하지 않아요' in toast_text(page), '둘러보기에서 저장을 막았다는 안내가 없습니다: ' + toast_text(page))
     page.evaluate("document.getElementById('pl-toast').textContent = ''")
-    page.evaluate("PL_PARTS_EDIT = {name:'덤벨 컬', main:['팔'], help:[], saved:true}")
+    page.evaluate("PL_PARTS_EDIT = {name:'덤벨 컬', main:['위팔 앞'], help:[], saved:true}")
     page.evaluate("async () => { await plDeletePartsEdit(); }")
     check('저장하지 않아요' in toast_text(page), '둘러보기에서 지우기를 막았다는 안내가 없습니다(저장 쪽 막기만으로 끝나면 안 됩니다): ' + toast_text(page))
-    page.evaluate("plSetPartsView('radar')")
+    page.evaluate("plSetPartsView('radar'); plSetPartsView('daily')")
     eq((writes(page), page.evaluate("PL_PENDING.length"), page.evaluate("PL_SETTINGS.strParts || null")), (0, 0, None), '서버 쓰기·쌓인 변경·설정')
     eq(page.evaluate(LS_KEYS), keys_before, '이 기기 저장소의 키(보기 방식도 저장하면 안 됩니다)')
     no_errors(page, '둘러보기')
     page.context.close()
     # ② 불러오기에 실패한 동안: 화면의 '직접 정한 종목'이 비어 있어서 저장하면 서버 목록을 덮어써요 → 막아요
-    server_list = [{'name': '케틀벨 스윙', 'main': ['하체'], 'help': ['코어']}]
+    server_list = [{'name': '케틀벨 스윙', 'main': ['엉덩이', '허벅지'], 'help': ['코어']}]
     db = {'logs/' + UID: make_doc(unk_recs(), [], dict(DEFAULT_SETTINGS, strParts=server_list))}
     page = env.new_page(db=db)
     before = page.evaluate("window.__fake.getDoc('logs/test-uid')")
     page.evaluate("window.__fake.resetLog(); window.__fake.failNext('get', 'unavailable', 1)")
     page.evaluate("plLoad()")
     page.wait_for_function("PL_LOAD_FAILED===true")
-    page.evaluate("PL_PARTS_EDIT = {name:'덤벨 컬', main:['팔'], help:[], saved:false}")
+    page.evaluate("PL_PARTS_EDIT = {name:'덤벨 컬', main:['위팔 앞'], help:[], saved:false}")
     page.evaluate("async () => { await plSavePartsEdit(); }")
     check('불러오지 못해서' in toast_text(page), '불러오기 실패 중 저장을 막았다는 안내가 없습니다: ' + toast_text(page))
-    page.evaluate("PL_PARTS_EDIT = {name:'케틀벨 스윙', main:['하체'], help:['코어'], saved:true}")
+    page.evaluate("PL_PARTS_EDIT = {name:'케틀벨 스윙', main:['엉덩이','허벅지'], help:['코어'], saved:true}")
     page.evaluate("async () => { await plDeletePartsEdit(); }")
     page.wait_for_timeout(300)
     eq(writes(page), 0, '불러오기 실패 중 서버에 쓴 횟수')
@@ -2724,13 +2841,13 @@ def t_parts_assign_guards(env):
     no_errors(page, '불러오기 실패')
     page.context.close()
     # ③ 30개 한도: 31번째는 저장하지 않고 안내, 이미 있는 종목을 고치는 것은 30개여도 돼요
-    full = [{'name': 'X%02d' % i, 'main': ['팔'], 'help': []} for i in range(1, 31)]
+    full = [{'name': 'X%02d' % i, 'main': ['위팔 앞'], 'help': []} for i in range(1, 31)]
     page = env.new_page(db={'logs/' + UID: make_doc(unk_recs(), [], dict(DEFAULT_SETTINGS, strParts=full))}, viewport=(390, 1800))
     page.evaluate("plGoTab('stats')")
     page.wait_for_timeout(120)
     page.evaluate("window.__fake.resetLog()")
     page.click('#pl-str-parts .parts-unk-list li button')
-    page.click('#pl-parts-main [data-part="팔"]')
+    page.click('#pl-parts-main [data-part="위팔 앞"]')
     page.click('#pl-parts-overlay .btn-primary')
     page.wait_for_timeout(200)
     check('30개까지' in toast_text(page), '한도 안내: ' + toast_text(page))
@@ -2741,7 +2858,7 @@ def t_parts_assign_guards(env):
     page.click('#pl-str-parts .parts-mine li:first-child button')
     eq(sheet_state(page)['name'], 'X01', '고치려는 종목')
     page.click('#pl-parts-main [data-part="코어"]')
-    page.click('#pl-parts-main [data-part="팔"]')
+    page.click('#pl-parts-main [data-part="위팔 앞"]')
     page.click('#pl-parts-overlay .btn-primary')
     settle(page)
     lst = server(page)['settings']['strParts']
@@ -2751,32 +2868,46 @@ def t_parts_assign_guards(env):
     page.context.close()
 
 
-@test('직접 정한 부위 목록: 서버에 이상한 값이 들어 있어도 걸러서 쓰고, 글자는 그대로 보여 주며, 표에 있는 이름도 내가 정한 쪽이 먼저입니다')
+def main_parts_recs():
+    """일별·8각형 시험에서 같이 쓰는 기록(7일 안: 6일 전·4일 전·2일 전 근력, 7일 밖 스쿼트, 1일 전 유산소)."""
+    return [str_rec(6, [('팔굽혀펴기', [20, 20, 10], '회')]),                                          # 50회 → 가슴 5 · 어깨 2.5 · 위팔 뒤 2.5
+            str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),                                       # 90회 → 코어 9
+            str_rec(2, [('팔굽혀펴기', [20, 10], '회'), ('스쿼트', [20, 20, 20, 20], '회'), ('덤벨 컬', [5, 5], '회')]),   # 가슴 3 · 어깨 1.5 · 위팔 뒤 1.5 / 허벅지 8 · 엉덩이 4 / 덤벨 컬은 부위를 모름
+            str_rec(8, [('스쿼트', [20] * 5, '회')]),                                                 # 7일 밖 → 세지 않음
+            blank('w_1700000100001_h', iso(today_kst() - datetime.timedelta(days=1)), '훌라후프', 30)]   # 유산소 → 세지 않음
+
+
+@test('직접 정한 부위 목록: 서버에 이상한 값이 들어 있어도 걸러서 쓰고(예전 이름은 새 이름으로 풀어 읽음), 글자는 그대로 보여 주며, 표에 있는 이름도 내가 정한 쪽이 먼저입니다')
 def t_parts_clean_garbage(env):
     html_name = '<img src=x onerror="window.__xss=1">'
-    junk = [None, 7, 'x', [], {}, {'name': ''}, {'name': '   ', 'main': ['팔']}, {'name': 'A', 'main': []}, {'name': 'A', 'main': ['목']},
-            {'name': 'B1', 'main': ['팔', '팔', '없는부위'], 'help': ['팔', '어깨', '어깨', 7]},
+    junk = [None, 7, 'x', [], {}, {'name': ''}, {'name': '   ', 'main': ['위팔 앞']}, {'name': 'A', 'main': []}, {'name': 'A', 'main': ['목']},
+            {'name': 'B1', 'main': ['위팔 앞', '위팔 앞', '없는부위'], 'help': ['위팔 앞', '어깨', '어깨', 7]},
             {'name': ' b 1 ', 'main': ['가슴']},                                      # B1과 같은 이름(띄어쓰기·대소문자 차이) → 뒤의 것은 버림
             {'name': '__proto__', 'main': ['코어']}, {'name': 'constructor', 'main': ['등']},
-            {'name': html_name, 'main': ['하체'], 'help': 'not-a-list'},
-            {'name': 'Z' * 100, 'main': ['등'], 'help': None}]
+            {'name': html_name, 'main': ['하체'], 'help': 'not-a-list'},              # 예전 이름 '하체' → 엉덩이·허벅지
+            {'name': 'Z' * 100, 'main': ['등'], 'help': None},
+            {'name': 'H1', 'main': ['constructor', '__proto__', 'toString', 'hasOwnProperty', '팔']},     # 부위 이름 자리의 프로토타입 이름은 버리고 '팔'만 풀어 읽음
+            {'name': 'L1', 'main': ['팔'], 'help': ['하체', '어깨']}]
     recs = [str_rec(2, [('__proto__', [10, 10], '회'), ('constructor', [10], '회'), (html_name, [5], '회'), ('스쿼트', [20, 20], '회')])]
     page = parts_page(env, recs, settings=dict(DEFAULT_SETTINGS, strParts=junk))
     res = page.evaluate("""(junk) => {
       const bad = [null, 7, 'x', {}, { length: 3 }, true, 'abc'].map(v => plCleanStrParts(v).length);
-      const many = []; for(let i=0;i<40;i++) many.push({ name:'N'+i, main:['팔'] });
+      const many = []; for(let i=0;i<40;i++) many.push({ name:'N'+i, main:['위팔 앞'] });
       return { cleaned: plCleanStrParts(junk), bad, many: plCleanStrParts(many).map(x => x.name), custom: plStrPartsOf('스쿼트') };
     }""", junk)
-    eq(res['cleaned'], [{'name': 'B1', 'main': ['팔'], 'help': ['어깨']}, {'name': '__proto__', 'main': ['코어'], 'help': []},
-                        {'name': 'constructor', 'main': ['등'], 'help': []}, {'name': html_name, 'main': ['하체'], 'help': []},
-                        {'name': 'Z' * 60, 'main': ['등'], 'help': []}], '걸러 낸 목록(이름은 60자까지, 겹치는 부위는 주로 쪽만)')
+    eq(res['cleaned'], [{'name': 'B1', 'main': ['위팔 앞'], 'help': ['어깨']}, {'name': '__proto__', 'main': ['코어'], 'help': []},
+                        {'name': 'constructor', 'main': ['등'], 'help': []}, {'name': html_name, 'main': ['엉덩이', '허벅지'], 'help': []},
+                        {'name': 'Z' * 60, 'main': ['등'], 'help': []}, {'name': 'H1', 'main': ['위팔 앞', '위팔 뒤'], 'help': []},
+                        {'name': 'L1', 'main': ['위팔 앞', '위팔 뒤'], 'help': ['어깨', '엉덩이', '허벅지']}], '걸러 낸 목록(이름은 60자까지, 겹치는 부위는 주로 쪽만, 예전 이름은 새 이름으로)')
     eq(res['bad'], [0] * 7, '목록이 아닌 값은 빈 목록으로')
     eq(res['many'], ['N%d' % i for i in range(30)], '30개까지만')
     # 화면: 이상한 값이 있어도 오류 없이 그려지고, 이름은 글자 그대로 보입니다
     page.wait_for_timeout(120)
     r = read_parts(page)
     eq(r['unk'], [], '정해 둔 이름(__proto__·constructor·HTML)은 모르는 종목이 아니어야 합니다')
-    eq([(x['part'], x['val']) for x in r['rows'] if x['part'] in ('코어', '등', '하체')], [('코어', '1/2일 · 2세트'), ('하체', '1/2일 · 3세트'), ('등', '1/2일 · 1세트')], '정해 둔 부위로 센 값(스쿼트 2세트 + HTML 이름 1세트 = 하체 3, 모두 같은 날이라 1일)')
+    eq([(x['part'], x['val']) for x in r['rows'] if x['part'] in ('등', '코어', '엉덩이', '허벅지')],
+       [('등', '1점'), ('코어', '2점'), ('엉덩이', '2.5점'), ('허벅지', '4.5점')],
+       '정해 둔 부위로 센 점수(__proto__ 20회 = 코어 2, constructor 10회 = 등 1, HTML 이름 5회 = 엉덩이·허벅지 0.5씩 + 스쿼트 40회 = 허벅지 4·엉덩이 2)')
     check(any(html_name in m for m in r['mine']), '내가 정한 종목에 글자 그대로 나와야 합니다: ' + str(r['mine']))
     eq(r['imgs'], 0, '칸 안에 그림 요소가 생기면 안 됩니다')
     eq(page.evaluate("document.querySelectorAll('#pl-str-parts [onerror]').length"), 0, 'onerror 속성이 생기면 안 됩니다')
@@ -2786,58 +2917,106 @@ def t_parts_clean_garbage(env):
     info = page.evaluate("plStrPartsOf('스쿼트')")
     eq((info['main'], info['custom']), (['코어'], True), '내가 정한 종목이 표보다 먼저')
     info = page.evaluate("plStrPartsOf('런지')")
-    eq((info['main'], info.get('custom')), (['하체'], None), '정하지 않은 종목은 표대로')
+    eq((info['main'], info.get('custom')), (['허벅지', '엉덩이'], None), '정하지 않은 종목은 표대로')
     no_errors(page, '이상한 strParts')
     page.context.close()
 
 
-@test('6각형 보기: 막대와 같은 값을 꼭짓점 거리로 그리고, 보기 방식은 이 기기에만 저장하며, 눌러도 펼친 계산 기준·포커스가 유지됩니다')
+@test('이번 주 쓴 부위 예전 이름: 6부위 때 저장한 "팔"·"하체"는 읽을 때만 새 이름(위팔 앞·뒤 / 엉덩이·허벅지)으로 풀어 쓰고, 서버 값은 다음에 저장할 때까지 그대로이며, 저장하면 모두 새 이름이 됩니다')
+def t_parts_legacy_names(env):
+    legacy = [{'name': '덤벨 컬', 'main': ['팔'], 'help': ['어깨']},
+              {'name': '케틀벨 스윙', 'main': ['하체'], 'help': ['코어', '등']},
+              {'name': '푸시 프레스', 'main': ['어깨'], 'help': ['팔']}]
+    recs = [str_rec(1, [('덤벨 컬', [10, 10], '회'), ('케틀벨 스윙', [10, 10, 10], '회'), ('푸시 프레스', [10], '회'), ('스쿼트', [10], '회')])]
+    settings = dict(DEFAULT_SETTINGS, strParts=legacy)
+    page = parts_page(env, recs, settings=settings)
+    res = page.evaluate("""()=>({
+      clean: plCleanStrParts(PL_SETTINGS.strParts),
+      lists: [['팔'], ['하체'], ['팔', '하체', '가슴'], ['가슴', '가슴'], ['constructor', '__proto__', 'toString'], 'x', null, [7, null, {}], ['어깨', '가슴']].map(a => plPartList(a)),
+      raw: JSON.stringify(PL_SETTINGS.strParts) })""")
+    eq(res['clean'], [{'name': '덤벨 컬', 'main': ['위팔 앞', '위팔 뒤'], 'help': ['어깨']},
+                      {'name': '케틀벨 스윙', 'main': ['엉덩이', '허벅지'], 'help': ['등', '코어']},
+                      {'name': '푸시 프레스', 'main': ['어깨'], 'help': ['위팔 앞', '위팔 뒤']}], '예전 이름을 새 이름으로 풀어 읽은 목록(부위는 정해진 순서로)')
+    eq(res['lists'], [['위팔 앞', '위팔 뒤'], ['엉덩이', '허벅지'], ['가슴', '위팔 앞', '위팔 뒤', '엉덩이', '허벅지'], ['가슴'], [], [], [], [], ['가슴', '어깨']], '부위 이름 풀기')
+    eq(json.loads(res['raw']), legacy, '읽기만 했으니 화면 안의 설정 값 자체는 예전 이름 그대로여야 합니다(읽을 때만 풀어 씀)')
+    r = read_parts(page)
+    eq(rows_of(r), zero_rows(어깨='2점', 위팔_앞='2.5점', 위팔_뒤='2.5점', 등='1.5점', 코어='1.5점', 엉덩이='3.5점', 허벅지='4점'),
+       '풀어 읽은 부위로 센 점수(덤벨 컬 20회 = 위팔 앞·뒤 2씩·어깨 1 / 케틀벨 30회 = 엉덩이·허벅지 3씩·등·코어 1.5씩 / 푸시 프레스 10회 = 어깨 1·위팔 0.5씩 / 스쿼트 10회)')
+    eq(r['mine'][0].startswith('덤벨 컬 주로 위팔 앞·위팔 뒤 · 거드는 부위 어깨'), True, '"내가 정한 종목"에도 새 이름으로 보입니다: ' + str(r['mine']))
+    eq(server(page)['settings'].get('strParts'), legacy, '서버 값은 보기만 해서는 바뀌지 않습니다')
+    eq(writes(page), 0, '서버에 쓴 횟수')
+    # 한 종목을 고쳐 저장하면 목록 전체가 새 이름으로 저장돼요(의미는 같음 → 점수도 그대로)
+    page.click('#pl-str-parts .parts-how > summary')
+    page.click('#pl-str-parts .parts-mine li:first-child button')
+    s = sheet_state(page)
+    eq((s['name'], s['main'], s['help']), ('덤벨 컬', ['위팔 앞', '위팔 뒤'], ['어깨']), '고치기 화면에는 새 이름으로 나옵니다')
+    page.click('#pl-parts-overlay .btn-primary')
+    settle(page)
+    want = [{'name': '케틀벨 스윙', 'main': ['엉덩이', '허벅지'], 'help': ['등', '코어']},
+            {'name': '푸시 프레스', 'main': ['어깨'], 'help': ['위팔 앞', '위팔 뒤']},
+            {'name': '덤벨 컬', 'main': ['위팔 앞', '위팔 뒤'], 'help': ['어깨']}]
+    sv = server(page)
+    eq(sv['settings'].get('strParts'), want, '저장한 뒤 서버 목록(모두 새 이름, 고친 종목은 맨 뒤)')
+    check('"팔"' not in sv['raw']['settingsJson'] and '"하체"' not in sv['raw']['settingsJson'], '서버 설정에 예전 이름이 남아 있으면 안 됩니다: ' + sv['raw']['settingsJson'][:200])
+    eq(rows_of(read_parts(page)), rows_of(r), '저장해도 점수는 그대로여야 합니다')
+    no_errors(page, '예전 이름')
+    page.context.close()
+
+
+@test('8각형 보기: 막대와 같은 값을 꼭짓점 거리로 그리고, 보기 방식(막대·8각형·일별)은 이 기기에만 저장하며, 눌러도 펼친 계산 기준·포커스가 유지됩니다')
 def t_parts_radar(env):
-    recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]), str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
-            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회')])]
-    page = parts_page(env, recs)
+    page = parts_page(env, main_parts_recs())
     bars = read_parts(page)
     eq(bars['view'], 'bars', '처음 보기 방식')
-    eq(rows_of(bars), [('가슴', '2/2일 · 6세트 ✓'), ('어깨', '2/2일 · 3세트 ✓'), ('팔', '2/2일 · 3세트 ✓'), ('코어', '1/2일 · 3세트'), ('하체', '1/2일 · 4세트'), ('등', '0/2일 · 0세트')], '막대 값')
+    eq(rows_of(bars), [('가슴', '8점 ✓'), ('어깨', '4점'), ('위팔 앞', '0점'), ('위팔 뒤', '4점'), ('등', '0점'), ('코어', '9점 ✓'), ('엉덩이', '4점'), ('허벅지', '8점 ✓')], '막대 값')
     btns = page.evaluate("Array.from(document.querySelectorAll('#pl-str-parts .parts-view button')).map(b => [b.textContent.trim(), b.dataset.view, b.getAttribute('aria-pressed'), b.classList.contains('sel')])")
-    eq(btns, [['막대', 'bars', 'true', True], ['6각형', 'radar', 'false', False]], '보기 방식 단추(누른 것 표시)')
+    eq(btns, [['막대', 'bars', 'true', True], ['8각형', 'radar', 'false', False], ['일별', 'daily', 'false', False]], '보기 방식 단추(누른 것 표시)')
     eq(page.evaluate("localStorage.getItem('pl-parts-view')"), None, '보기만 해서는 저장하지 않습니다')
-    # 계산 기준을 펼쳐 두고 6각형으로
+    page.evaluate("plSetPartsView('hexagon'); plSetPartsView('<b>'); plSetPartsView(null)")
+    eq((read_parts(page)['view'], page.evaluate("localStorage.getItem('pl-parts-view')")), ('bars', None), '모르는 보기 방식 이름은 무시하고 저장도 안 합니다')
+    # 계산 기준을 펼쳐 두고 8각형으로
     page.click('.parts-how > summary')
     page.click('#pl-str-parts button[data-view="radar"]')
     r = read_parts(page)
-    eq((r['view'], r['radar'], len(r['rows'])), ('radar', True, 0), '6각형으로 바뀌고 막대는 사라집니다')
+    eq((r['view'], r['radar'], r['daily'], len(r['rows'])), ('radar', True, False, 0), '8각형으로 바뀌고 막대는 사라집니다')
     check(r['howOpen'], '보기 방식을 바꿔도 펼친 계산 기준은 그대로여야 합니다')
     eq(page.evaluate("({v: document.activeElement.dataset.view, p: document.activeElement.getAttribute('aria-pressed')})"), {'v': 'radar', 'p': 'true'}, '눌렀던 단추에 포커스가 남아야 합니다')
     eq(page.evaluate("localStorage.getItem('pl-parts-view')"), 'radar', '이 기기에 저장')
     eq((writes(page), page.evaluate("PL_PENDING.length")), (0, 0), '서버에는 아무것도 보내지 않습니다')
-    check('바깥 테두리는 부위마다 주 2일' in r['sub'], '6각형에서는 안내 글이 "바깥 테두리"여야 합니다: ' + r['sub'])
-    # 모양: 꼭짓점 거리 = 쓴 날 ÷ 주 2일(최대 1), 순서·방향은 위에서 시계 방향(가슴·어깨·팔·코어·하체·등)
+    eq(r['sub'], '근력 기록 기준 · 최근 7일 · 10회 = 주로 쓰는 부위 1점, 거드는 부위 0.5점', '8각형에서도 점수 규칙 한 줄')
+    eq(r['caps'], ['바깥쪽일수록 최근 7일에 그 부위를 많이 썼어요. 바깥 테두리는 5점이에요.'], '8각형 아래 글')
+    # 모양: 꼭짓점 거리 = 합계 ÷ 5점(최대 1), 순서·방향은 위에서 시계 방향(가슴·어깨·위팔 앞·위팔 뒤·등·코어·엉덩이·허벅지), 가운데 (50, 50)
     g = page.evaluate("""()=>{
-      const f = ([x, y]) => ({ r: Math.hypot(x - 43.3, y - 50) / 50, a: Math.round(Math.atan2(y - 50, x - 43.3) * 180 / Math.PI) });
+      const f = ([x, y]) => ({ r: Math.hypot(x - 50, y - 50) / 50, a: Math.round(Math.atan2(y - 50, x - 50) * 180 / Math.PI) });
       const pts = el => el.getAttribute('points').trim().split(/\\s+/).map(s => s.split(',').map(Number));
       const rings = Array.from(document.querySelectorAll('#pl-str-parts .pr-ring')).map(e => pts(e).map(f));
+      const svg = document.querySelector('#pl-str-parts .pr-svg');
       return { area: pts(document.querySelector('#pl-str-parts .pr-area')).map(f),
                dots: Array.from(document.querySelectorAll('#pl-str-parts .pr-dot')).map(c => f([Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))])),
+               axes: document.querySelectorAll('#pl-str-parts .pr-axis').length,
                outer: rings[0], inner: rings[1], nRings: rings.length, texts: document.querySelectorAll('#pl-str-parts svg text').length,
-               svgHidden: document.querySelector('#pl-str-parts .pr-svg').getAttribute('aria-hidden') };
+               svgHidden: svg.getAttribute('aria-hidden'), vb: svg.getAttribute('viewBox') };
     }""")
-    want_r, want_a = [1, 1, 1, 0.5, 0.5, 0], [-90, -30, 30, 90, 150, -150]
+    want_r = [1, 0.8, 0, 0.8, 0, 1, 0.8, 1]
+    want_a = [-90, -45, 0, 45, 90, 135, 180, -135]
     for name, pts_ in (('값 다각형', g['area']), ('점', g['dots'])):
+        eq(len(pts_), 8, name + ' 꼭짓점 수')
         for k, p in enumerate(pts_):
-            check(abs(p['r'] - want_r[k]) < 0.01, f'{name} {["가슴","어깨","팔","코어","하체","등"][k]}의 꼭짓점 거리가 {p["r"]:.3f}, 기대 {want_r[k]}')
+            check(abs(p['r'] - want_r[k]) < 0.01, f'{name} {PART_NAMES[k]}의 꼭짓점 거리가 {p["r"]:.3f}, 기대 {want_r[k]}')
             if want_r[k] > 0:
-                check(abs(p['a'] - want_a[k]) <= 1, f'{name} {k}번 꼭짓점 방향이 {p["a"]}°, 기대 {want_a[k]}°')
-    eq(g['nRings'], 2, '기준 테두리 수(바깥 = 주 2일, 안쪽 = 1일)')
-    check(all(abs(p['r'] - 1) < 0.01 for p in g['outer']) and all(abs(p['r'] - 0.5) < 0.01 for p in g['inner']), '바깥 테두리는 1, 안쪽은 0.5 거리여야 합니다')
+                d = ((p['a'] - want_a[k] + 540) % 360) - 180
+                check(abs(d) <= 1, f'{name} {PART_NAMES[k]} 꼭짓점 방향이 {p["a"]}°, 기대 {want_a[k]}°')
+    eq((g['nRings'], g['axes'], g['vb']), (2, 8, '0 0 100 100'), '기준 테두리 수(바깥 = 5점, 안쪽 = 2.5점)·축 8개·그림 크기')
+    check(len(g['outer']) == 8 and all(abs(p['r'] - 1) < 0.01 for p in g['outer']) and all(abs(p['r'] - 0.5) < 0.01 for p in g['inner']), '바깥 테두리는 1, 안쪽은 0.5 거리여야 합니다')
     eq((g['texts'], g['svgHidden']), (0, 'true'), '그림 안에 글자(SVG text)를 두지 않고, 그림은 화면 읽기에서 숨깁니다')
     # 이름·값 글자는 HTML, 값은 막대와 같아요
     lbls = page.evaluate("Array.from(document.querySelectorAll('#pl-str-parts .pr-lbl')).map(l => [l.querySelector('b').textContent, l.querySelector('.nb').textContent.replace(/\\s+/g, ' ').trim()])")
-    eq(lbls, [['가슴', '2/2일 ✓'], ['어깨', '2/2일 ✓'], ['팔', '2/2일 ✓'], ['코어', '1/2일'], ['하체', '1/2일'], ['등', '0/2일']], '꼭짓점 이름·값')
+    eq(lbls, [['가슴', '8점 ✓'], ['어깨', '4점'], ['위팔 앞', '0점'], ['위팔 뒤', '4점'], ['등', '0점'], ['코어', '9점 ✓'], ['엉덩이', '4점'], ['허벅지', '8점 ✓']], '꼭짓점 이름·값')
     say = page.evaluate("document.querySelector('#pl-str-parts .parts-radar').getAttribute('aria-label')")
     for x in bars['rows']:
-        check(x['say'] in say, f'6각형 설명 글에 "{x["say"]}"가 있어야 합니다(막대의 화면 읽기 문장과 같은 말)')
-    check('바깥 테두리는 주 2일' in say and page.evaluate("document.querySelector('#pl-str-parts .parts-radar').getAttribute('role')") == 'img', '그림 설명(role=img)에 기준이 적혀 있어야 합니다')
+        check(x['say'] in say, f'8각형 설명 글에 "{x["say"]}"가 있어야 합니다(막대의 화면 읽기 문장과 같은 말)')
+    check('바깥 테두리는 5점이에요' in say and say.startswith('부위별로 최근 7일 점수를 8각형으로 나타낸 그림이에요.')
+          and page.evaluate("document.querySelector('#pl-str-parts .parts-radar').getAttribute('role')") == 'img', '그림 설명(role=img)에 기준이 적혀 있어야 합니다')
     for w_ in PARTS_BANNED:
         check(w_ not in r['text'], f'판단하는 말("{w_}")을 쓰면 안 됩니다')
     # 각 이름표는 자기 꼭짓점에 가장 가까워요
@@ -2847,29 +3026,263 @@ def t_parts_radar(env):
       return Array.from(document.querySelectorAll('#pl-str-parts .pr-lbl')).map(l => { const b = l.getBoundingClientRect(), c = [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
         const d = verts.map(v => Math.hypot(v[0] - c[0], v[1] - c[1])); return d.indexOf(Math.min(...d)); });
     }""")
-    eq(near, [0, 1, 2, 3, 4, 5], '이름표가 가장 가까운 꼭짓점(번호)')
-    # 다시 열어도 6각형, 이상한 저장값은 막대로(읽기만 하고 고쳐 쓰지 않음), 막대로 돌아가면 저장값도 바뀜
+    eq(near, [0, 1, 2, 3, 4, 5, 6, 7], '이름표가 가장 가까운 꼭짓점(번호)')
+    # 일별로: 저장도 일별
+    page.click('#pl-str-parts button[data-view="daily"]')
+    r = read_parts(page)
+    eq((r['view'], r['daily'], r['radar'], page.evaluate("localStorage.getItem('pl-parts-view')")), ('daily', True, False, 'daily'), '일별로 바뀌고 저장도 일별')
+    check(r['howOpen'], '일별로 바꿔도 펼친 계산 기준은 그대로여야 합니다')
+    eq(page.evaluate("document.activeElement.dataset.view"), 'daily', '눌렀던 단추에 포커스가 남아야 합니다')
+    # 다시 열어도 일별, 이상한 저장값은 막대로(읽기만 하고 고쳐 쓰지 않음), 막대로 돌아가면 저장값도 바뀜
     page.reload(); wait_ready(page); page.evaluate("plGoTab('stats')"); page.wait_for_timeout(120)
-    eq(read_parts(page)['view'], 'radar', '다시 열어도 고른 보기 방식')
+    eq(read_parts(page)['view'], 'daily', '다시 열어도 고른 보기 방식')
     page.click('#pl-str-parts button[data-view="bars"]')
     eq((read_parts(page)['view'], page.evaluate("localStorage.getItem('pl-parts-view')")), ('bars', 'bars'), '막대로 돌아가면 저장값도 막대')
     page.evaluate("localStorage.setItem('pl-parts-view', 'junk<script>')")
     page.reload(); wait_ready(page); page.evaluate("plGoTab('stats')"); page.wait_for_timeout(120)
     eq((read_parts(page)['view'], page.evaluate("localStorage.getItem('pl-parts-view')")), ('bars', 'junk<script>'), '이상한 저장값은 막대로 보이고, 읽기만 합니다')
+    page.evaluate("localStorage.setItem('pl-parts-view', 'hexagon')")     # 예전 6각형 시절의 값이 남아 있어도 막대
+    page.reload(); wait_ready(page); page.evaluate("plGoTab('stats')"); page.wait_for_timeout(120)
+    eq(read_parts(page)['view'], 'bars', '모르는 값("hexagon")도 막대')
     # 저장소를 못 쓰는 브라우저에서도 동작(저장만 건너뜀)
     page.evaluate("()=>{ Storage.prototype.setItem = function(){ throw new Error('quota') }; }")
     page.click('#pl-str-parts button[data-view="radar"]')
     eq(read_parts(page)['view'], 'radar', '저장이 막혀도 보기는 바뀝니다')
-    no_errors(page, '6각형 보기')
+    page.click('#pl-str-parts button[data-view="daily"]')
+    eq(read_parts(page)['view'], 'daily', '저장이 막혀도 일별로도 바뀝니다')
+    no_errors(page, '8각형 보기')
     page.context.close()
 
 
-@test('6각형·부위 정하기·직접 정한 종목 줄: 폭 390·375·320, 어두운 화면, 큰 글자에서 글자가 겹치거나 넘치지 않고 누르는 곳이 44px 이상입니다')
+@test('이번 주 쓴 부위 일별 표: 부위 8줄 × 최근 7일 칸에 그날 점수·합계·진하기가 맞게 나오고, 날짜를 누르면 그날 쓴 부위가 아래 글에 나오며(다시 누르면 처음 글), 저장하는 것은 없습니다')
+def t_parts_daily(env):
+    recs = main_parts_recs() + [str_rec(1, [('스쿼트', [4], '회')], n=5)]       # 1일 전 4회 = 허벅지 0.4 · 엉덩이 0.2 (가장 옅은 칸)
+    page = parts_page(env, recs)
+    table = dict((p[0], (p[1], p[2])) for p in page.evaluate("PL_STR_PARTS.map(p => [p.name, p.main, p.help])"))
+    days = [iso(today_kst() - datetime.timedelta(days=i)) for i in range(6, -1, -1)]
+    want = ref_parts(table, recs, days)
+    eq(want['가슴'], ([5, 0, 0, 0, 3, 0, 0], 8), '독립 계산 자체의 점검(가슴)')
+    eq(want['허벅지'], ([0, 0, 0, 0, 8, 0.4, 0], 8.4), '독립 계산 자체의 점검(허벅지)')
+    w0 = writes(page)
+    page.click('#pl-str-parts button[data-view="daily"]')
+    DAILY_JS = """()=>{
+      const w = document.getElementById('pl-str-parts'), g = w.querySelector('.pd-grid');
+      const txt = e => e.textContent.replace(/\\s+/g, ' ').trim();
+      const lvl = c => ((c.className.match(/\\bl([1-4])\\b/) || [])[1]) || '';
+      return { has: !!g, hidden: g ? g.getAttribute('aria-hidden') : null,
+        heads: Array.from(g.querySelectorAll('.pd-h[data-d]')).map(h => ({ wd: txt(h.querySelector('.pd-wd')), dt: txt(h.querySelector('.pd-dt')), today: h.classList.contains('today'), d: h.dataset.d })),
+        sum: txt(g.querySelector('.pd-sum')), corner: g.querySelectorAll('.pd-corner').length,
+        rows: Array.from(g.querySelectorAll('.pd-row')).map(r => ({ name: txt(r.querySelector('.pd-n')),
+          cells: Array.from(r.querySelectorAll('.pd-c')).map(c => ({ t: txt(c), l: lvl(c), d: c.dataset.d })),
+          total: txt(r.querySelector('.pd-t')), z: r.querySelector('.pd-t').classList.contains('z'), o: r.style.getPropertyValue('--o') })),
+        label: (w.querySelector('.parts-daily [role=img]') || { getAttribute(){ return null } }).getAttribute('aria-label'),
+        cap: txt(w.querySelector('.pd-cap')), sel: Array.from(g.querySelectorAll('.sel')).map(e => e.className.split(' ').filter(c => c !== 'sel').join('.') + '#' + (e.dataset.d || '')),
+        view: (w.querySelector('.parts-view button.sel') || { getAttribute(){ return null } }).getAttribute('data-view'),
+        bars: w.querySelectorAll('.part-row').length, radar: w.querySelectorAll('.parts-radar').length };
+    }"""
+    d = page.evaluate(DAILY_JS)
+    check(d['has'], '일별 표가 없습니다')
+    eq((d['view'], d['bars'], d['radar'], d['hidden']), ('daily', 0, 0, 'true'), '일별 보기(막대·8각형은 사라지고, 보이는 표는 화면 읽기에서 숨김)')
+    wd = ['일', '월', '화', '수', '목', '금', '토']                      # 자바스크립트 getDay() 순서(일요일 = 0)
+    dts = [today_kst() - datetime.timedelta(days=i) for i in range(6, -1, -1)]
+    eq([(h['wd'], h['dt']) for h in d['heads']], [(wd[(x.weekday() + 1) % 7], str(x.day)) for x in dts], '날짜 머리글(요일·일, 오래된 날부터 오늘까지)')
+    eq([h['today'] for h in d['heads']], [False] * 6 + [True], '오늘 표시')
+    eq([h['d'] for h in d['heads']], [str(i) for i in range(7)], '머리글 번호')
+    eq((d['sum'], d['corner']), ('합계', 1), '맨 오른쪽 머리글·왼쪽 빈 칸')
+    eq([r['name'] for r in d['rows']], PART_NAMES, '부위 순서')
+    eq([r['o'].strip() for r in d['rows']], [str(i) for i in range(1, 9)], '줄 순서 번호(좁은 배치에서 쓰는 값)')
+
+    def fmt(v):
+        return '%g' % v
+
+    def level(v):
+        return '' if v <= 0 else '1' if v < 1 else '2' if v < 2 else '3' if v < 3 else '4'
+    for row in d['rows']:
+        cells, total = want[row['name']]
+        eq([c['t'] for c in row['cells']], [fmt(v) if v > 0 else '' for v in cells], f'{row["name"]} 하루 점수 칸')
+        eq([c['l'] for c in row['cells']], [level(v) for v in cells], f'{row["name"]} 칸의 진하기(1점 미만·2점 미만·3점 미만·3점 이상)')
+        eq([c['d'] for c in row['cells']], [str(i) for i in range(7)], f'{row["name"]} 칸 번호')
+        eq(row['total'], fmt(total) + (' ✓' if total >= 5 else ''), f'{row["name"]} 합계')
+        eq(row['z'], total == 0, f'{row["name"]} 합계가 0이면 옅은 글자')
+        check(abs(total - round(sum(cells), 1)) < 1e-9, f'{row["name"]} 합계가 보이는 하루 점수의 합과 다릅니다')
+    eq([(r['name'], r['total']) for r in d['rows']][:3], [('가슴', '8 ✓'), ('어깨', '4'), ('위팔 앞', '0')], '합계 줄(앞 3줄)')
+    levels = sorted(set(c['l'] for r in d['rows'] for c in r['cells']))
+    eq(levels, ['', '1', '2', '3', '4'], '시험 자료에 네 가지 진하기가 모두 들어 있어야 합니다(그래야 색 시험이 의미 있음)')
+    # 화면 읽기: 표 전체를 한 문장으로
+    lab = d['label']
+    check(lab.startswith('부위별로 최근 7일 하루 점수예요. '), '그림 설명 머리: ' + str(lab)[:60])
+    for p in PART_NAMES:
+        cells, total = want[p]
+        used = ', '.join(f'{day_label(6 - i)} {fmt(v)}점' for i, v in enumerate(cells) if v > 0)
+        piece = f'{p}: 합계 {fmt(total)}점({used})' + (', 꽉 찬 5점을 채웠어요' if total >= 5 else '') + '.' if total > 0 else f'{p}: 0점.'
+        check(piece in lab, f'화면 읽기 문장에 "{piece}"가 있어야 합니다: {lab[:200]}')
+    eq(d['cap'], '칸의 숫자는 그날 쌓인 점수예요(합계가 5점이 되면 ✓). 날짜를 누르면 그날 쓴 부위가 나와요.', '표 아래 글(처음)')
+    eq(d['sel'], [], '처음에는 골라진 날이 없습니다')
+    eq(page.evaluate("localStorage.getItem('pl-parts-view')"), 'daily', '보기 방식은 이 기기에 저장')
+    # 날짜 머리글을 누르면: 그날 머리글·칸이 골라지고 아래 글이 그날 쓴 부위로(안쪽 글자를 눌러도 같음)
+    def said(i):
+        items = [f'{p} {fmt(want[p][0][i])}점' for p in PART_NAMES if want[p][0][i] > 0]
+        return f'{day_label(6 - i)}: ' + (' · '.join(items) if items else '쓴 부위 없음')
+    page.click('#pl-str-parts .pd-h[data-d="4"] .pd-dt')
+    d = page.evaluate(DAILY_JS)
+    eq(d['cap'], said(4), '4번째 날(2일 전) 글')
+    check('가슴 3점 · 어깨 1.5점 · 위팔 뒤 1.5점 · 엉덩이 4점 · 허벅지 8점' in d['cap'], '2일 전 내용이 부위 순서대로 나와야 합니다: ' + d['cap'])
+    sel = page.evaluate("Array.from(document.querySelectorAll('#pl-str-parts .pd-grid .sel')).map(e => [e.classList.contains('pd-h') ? 'h' : e.classList.contains('pd-c') ? 'c' : '?', e.dataset.d])")
+    eq(sorted(sel), sorted([['h', '4']] + [['c', '4']] * 8), '골라진 곳(머리글 1 + 그날 칸 8)')
+    # 같은 날을 다시 누르면 처음 상태
+    page.click('#pl-str-parts .pd-h[data-d="4"]')
+    d = page.evaluate(DAILY_JS)
+    eq((d['cap'], d['sel']), ('칸의 숫자는 그날 쌓인 점수예요(합계가 5점이 되면 ✓). 날짜를 누르면 그날 쓴 부위가 나와요.', []), '같은 날을 다시 누르면 처음 글·선택 해제')
+    # 칸을 눌러도 그 날짜(아무것도 안 쓴 칸이어도), 다른 날을 누르면 옮겨 감
+    page.click('#pl-str-parts .pd-row:nth-of-type(5) .pd-c[data-d="0"]')      # 등 줄의 6일 전 칸(빈 칸)
+    d = page.evaluate(DAILY_JS)
+    eq(d['cap'], said(0), '빈 칸을 눌러도 그 날짜의 글')
+    page.click('#pl-str-parts .pd-h[data-d="1"]')
+    d = page.evaluate(DAILY_JS)
+    eq((d['cap'], d['sel'].count('pd-h#1'), len([s for s in d['sel'] if s.endswith('#0')])), (said(1), 1, 0), '다른 날을 누르면 옮겨 가고, 전에 고른 날은 풀립니다')
+    check(d['cap'].endswith('쓴 부위 없음'), '쓴 부위가 없는 날: ' + d['cap'])
+    # 이름·합계·'합계' 머리글·빈 자리를 눌러도 아무 일도 없음(고른 날 그대로)
+    for sel_ in ('.pd-row:nth-of-type(1) .pd-n', '.pd-row:nth-of-type(1) .pd-t', '.pd-sum', '.pd-corner'):
+        page.click('#pl-str-parts .pd-grid ' + sel_, force=True)
+        d2 = page.evaluate(DAILY_JS)
+        eq((d2['cap'], d2['sel']), (d['cap'], d['sel']), f'{sel_}를 눌러도 그대로여야 합니다')
+    # 오늘(6번째) 머리글: 1일 전(5번째)의 허벅지 0.4·엉덩이 0.2는 5번째 날 글에 소수로
+    page.click('#pl-str-parts .pd-h[data-d="5"]')
+    eq(page.evaluate(DAILY_JS)['cap'], said(5), '1일 전(스쿼트 4회) 글')
+    check('엉덩이 0.2점 · 허벅지 0.4점' in page.evaluate(DAILY_JS)['cap'], '소수 점수 글: ' + page.evaluate(DAILY_JS)['cap'])
+    # 보기를 바꿨다 돌아오면 고른 날은 풀리고, 펼친 계산 기준은 그대로
+    page.click('.parts-how > summary')
+    page.click('#pl-str-parts button[data-view="bars"]')
+    page.click('#pl-str-parts button[data-view="daily"]')
+    d = page.evaluate(DAILY_JS)
+    eq((d['sel'], d['cap'].startswith('칸의 숫자는')), ([], True), '다시 그리면 고른 날이 풀립니다')
+    check(read_parts(page)['howOpen'], '보기를 바꿔도 펼친 계산 기준이 닫히면 안 됩니다')
+    # 저장하는 것은 없어요
+    eq(writes(page), w0, '서버에 쓴 횟수')
+    eq(page.evaluate("PL_PENDING.length"), 0, '보내지 못한 변경')
+    r = read_parts(page)
+    for w_ in PARTS_BANNED:
+        check(w_ not in r['text'], f'판단하는 말("{w_}")을 쓰면 안 됩니다')
+    # 기간 단추(월 보기·달 넘기기)와 상관없이 늘 '오늘 기준 최근 7일'
+    before = page.evaluate(DAILY_JS)['rows']
+    page.click('button[data-period="month"]')
+    page.wait_for_timeout(80)
+    eq(page.evaluate(DAILY_JS)['rows'], before, '월 보기에서도 같은 값(늘 오늘 기준 최근 7일)')
+    no_errors(page, '일별 표')
+    page.context.close()
+
+
+@test('이번 주 쓴 부위 일별 표: 폭 390·375·320, 어두운 화면, 큰 글자에서 넘치거나 겹치지 않고(좁으면 두 줄 배치·안 들어가는 숫자는 숨김), 칸 숫자·머리글·합계 글자가 대비 4.5:1 이상입니다')
+def t_parts_daily_layout(env):
+    recs = main_parts_recs() + [str_rec(1, [('스쿼트', [4], '회')], n=5), str_rec(3, [('스쿼트', [50, 50, 25], '회')], n=6)]     # 3일 전 125회 = 허벅지 12.5 (네 글자 숫자)
+    geo = """()=>{
+      const card = document.querySelector('#pl-str-parts .chart-card'), c = card.getBoundingClientRect();
+      const g = document.querySelector('#pl-str-parts .pd-grid'), gr = g.getBoundingClientRect();
+      const inter = (a, b) => a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
+      const shown = e => getComputedStyle(e).display !== 'none';
+      const bad = [], compact = g.classList.contains('compact');
+      const cells = Array.from(g.querySelectorAll('.pd-c')), names = Array.from(g.querySelectorAll('.pd-n')), tots = Array.from(g.querySelectorAll('.pd-t')), heads = Array.from(g.querySelectorAll('.pd-h')).filter(shown);
+      const all = [].concat(cells, names, tots, heads);
+      all.forEach(e => { const r = e.getBoundingClientRect(), t = (e.textContent || '').trim().slice(0, 8);
+        if(r.width <= 0 || r.height <= 0) bad.push('크기가 없는 칸: ' + t);
+        if(r.left < c.left - 1 || r.right > c.right + 1) bad.push('카드 밖으로 나감: ' + t + ' ' + Math.round(r.left) + '~' + Math.round(r.right)); });
+      for(let i = 0; i < all.length; i++) for(let j = i + 1; j < all.length; j++){
+        if(inter(all[i].getBoundingClientRect(), all[j].getBoundingClientRect())) bad.push('겹침: ' + all[i].textContent.trim().slice(0, 6) + ' / ' + all[j].textContent.trim().slice(0, 6)); }
+      let nonum = 0, fitFail = 0;
+      cells.forEach(e => { const s = e.querySelector('span'); if(!s) return;
+        if(e.classList.contains('nonum')) { nonum++; if(getComputedStyle(s).visibility !== 'hidden') bad.push('숨기기로 한 숫자가 보입니다: ' + s.textContent); return; }
+        if(s.offsetWidth > e.clientWidth + 1) fitFail++; });
+      if(fitFail) bad.push('칸보다 넓은 숫자가 ' + fitFail + '개 보입니다');
+      names.forEach(n => { if(n.scrollWidth > n.clientWidth + 1) bad.push('이름이 잘림: ' + n.textContent); });
+      tots.forEach(n => { if(n.scrollWidth > n.clientWidth + 1) bad.push('합계가 잘림: ' + n.textContent); });
+      heads.forEach(h => { ['.pd-wd', '.pd-dt'].forEach(q => { const e = h.querySelector(q); if(e && shown(e) && e.offsetWidth > h.clientWidth + 1) bad.push('머리글 글자가 칸보다 넓음: ' + h.textContent.trim()); }); });
+      const nodate = heads.filter(h => h.classList.contains('nodate')).length;
+      // 줄 순서: 이름 위치가 위에서 아래로 차례대로
+      let prev = -1; names.forEach(n => { const t = n.getBoundingClientRect().top; if(t <= prev) bad.push('줄 순서가 뒤집힘: ' + n.textContent); prev = t; });
+      if(compact){
+        if(shown(g.querySelector('.pd-corner')) || shown(g.querySelector('.pd-sum'))) bad.push('좁은 배치인데 빈 칸·합계 머리글이 보입니다');
+        Array.from(g.querySelectorAll('.pd-row')).forEach(r => { const n = r.querySelector('.pd-n').getBoundingClientRect(), t = r.querySelector('.pd-t').getBoundingClientRect(), cs = Array.from(r.querySelectorAll('.pd-c')).map(x => x.getBoundingClientRect());
+          if(Math.abs(n.top - t.top) > 3) bad.push('이름과 합계가 한 줄이 아님: ' + r.querySelector('.pd-n').textContent);
+          if(cs.some(b => b.top < n.bottom - 1)) bad.push('칸이 이름보다 위에 있음: ' + r.querySelector('.pd-n').textContent);
+          const tops = cs.map(b => Math.round(b.top)); if(new Set(tops).size !== 1) bad.push('칸 7개가 한 줄이 아님: ' + r.querySelector('.pd-n').textContent); });
+      } else {
+        const hd = heads[0].getBoundingClientRect();
+        Array.from(g.querySelectorAll('.pd-row')).forEach(r => { const n = r.querySelector('.pd-n').getBoundingClientRect(), cs = Array.from(r.querySelectorAll('.pd-c')).map(x => x.getBoundingClientRect()), t = r.querySelector('.pd-t').getBoundingClientRect();
+          if(!(n.right <= cs[0].left + 1 && cs[6].right <= t.left + 1)) bad.push('이름·칸·합계 순서가 아님: ' + r.querySelector('.pd-n').textContent);
+          if(new Set(cs.map(b => Math.round(b.top))).size !== 1) bad.push('칸 7개가 한 줄이 아님: ' + r.querySelector('.pd-n').textContent);
+          if(cs[0].top < hd.bottom - 1) bad.push('칸이 머리글보다 위에 있음'); });
+      }
+      const minCell = Math.min.apply(null, cells.map(e => e.getBoundingClientRect().width));
+      return { bad, compact, nonum, nodate, minCell, gridOverflow: g.scrollWidth > g.clientWidth + 1, cardOverflow: card.scrollWidth > card.clientWidth + 1, gridW: gr.width,
+               fs: parseFloat(getComputedStyle(cells[0]).fontSize) };
+    }"""
+    contrast = """()=>{
+      const parse = s => { const m = s.match(/rgba?\\(([^)]+)\\)/); const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+      const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+      const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const effBg = el => { let e = el; while(e){ const b = parse(getComputedStyle(e).backgroundColor); if(b[3] > 0.99) return b.slice(0, 3); e = e.parentElement; } return [255, 255, 255]; };
+      const out = {}, root = document.querySelector('#pl-str-parts');
+      ['l1', 'l2', 'l3', 'l4'].forEach(k => {
+        const c = root.querySelector('.pd-c.' + k + ' > span'); if(!c) { out['칸 ' + k] = null; return; }
+        const cell = c.parentElement, bg = parse(getComputedStyle(cell).backgroundColor), pb = getComputedStyle(cell, '::before'), op = parseFloat(pb.opacity), ov = parse(pb.backgroundColor);
+        const mix = [0, 1, 2].map(i => bg[i] * (1 - op) + ov[i] * op);
+        out['칸 ' + k] = cr(parse(getComputedStyle(c).color), mix);
+      });
+      [['이름', '.pd-n'], ['머리글', '.pd-h[data-d]:not(.today)'], ['오늘 머리글', '.pd-h.today'], ['합계', '.pd-t:not(.z)'], ['0점 합계', '.pd-t.z'], ['표 아래 글', '.pd-cap']].forEach(a => {
+        const e = root.querySelector(a[1]); if(!e) { out[a[0]] = null; return; }
+        out[a[0]] = cr(parse(getComputedStyle(e).color), effBg(e));
+      });
+      return out;
+    }"""
+    seen = {'compact': set(), 'nonum': 0}
+    for vw, dark, big in ((390, False, None), (375, False, '23px'), (320, False, None), (320, True, '26px'), (390, True, None)):
+        label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
+        page = parts_page(env, recs, viewport=(vw, 1500), dark=dark, big=big)
+        page.click('#pl-str-parts button[data-view="daily"]')
+        page.evaluate("document.getElementById('pl-str-parts').scrollIntoView({block:'start'})")
+        page.wait_for_timeout(80)
+        audit(page, '#scr-stats', label + ' 일별')
+        g = page.evaluate(geo)
+        check(not g['bad'], f'{label}: ' + '; '.join(g['bad'][:5]))
+        check(not g['gridOverflow'] and not g['cardOverflow'], f'{label}: 표가 카드 안에서 가로로 넘칩니다')
+        check(g['minCell'] >= 16, f'{label}: 칸이 너무 좁습니다 {g["minCell"]:.1f}px')
+        seen['compact'].add((vw, bool(big), g['compact']))
+        seen['nonum'] += g['nonum']
+        # 글자가 커지고 칸이 좁을수록 좁은 배치로 바뀌어야 하고, 넓고 기본 글자면 한 줄 배치
+        if vw == 390 and not big:
+            check(not g['compact'] and g['nonum'] == 0, f'{label}: 넓은 화면·기본 글자에서는 한 줄 배치(숫자 숨김 없음)여야 합니다 {g["compact"]} {g["nonum"]}')
+        if big:
+            check(g['compact'], f'{label}: 큰 글자·좁은 화면에서는 두 줄 배치여야 합니다(칸 {g["minCell"]:.1f}px, 글자 {g["fs"]:.1f}px)')
+        # 글자 대비(4.5:1)
+        cr = page.evaluate(contrast)
+        low = {k: round(v, 2) for k, v in cr.items() if v is not None and v < 4.5}
+        check(not low, f'{label}: 글자 대비가 4.5:1보다 낮습니다 {low}')
+        check(all(cr.get(k) is not None for k in ('칸 l1', '칸 l2', '칸 l3', '칸 l4', '이름', '머리글', '오늘 머리글', '합계', '0점 합계', '표 아래 글')), f'{label}: 대비를 잰 항목이 빠졌습니다 {cr}')
+        shot(page, f'parts-daily-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
+        # 날짜를 눌러 글이 길어져도 넘치지 않음
+        page.click('#pl-str-parts .pd-h[data-d="4"]')
+        audit(page, '#scr-stats', label + ' 일별(날짜 고름)')
+        g2 = page.evaluate(geo)
+        check(not g2['bad'] and not g2['gridOverflow'], f'{label} 날짜를 고른 뒤: ' + '; '.join(g2['bad'][:4]))
+        cap = page.evaluate("(()=>{const c=document.querySelector('#pl-str-parts .pd-cap'); return { over: c.scrollWidth > c.clientWidth + 1, right: c.getBoundingClientRect().right, card: document.querySelector('#pl-str-parts .chart-card').getBoundingClientRect().right }})()")
+        check(not cap['over'] and cap['right'] <= cap['card'] + 1, f'{label}: 아래 글이 카드 밖으로 나갑니다 {cap}')
+        # 큰 글자·어두운 화면에서 다른 보기로 갔다 와도 같은 모양
+        page.click('#pl-str-parts button[data-view="radar"]')
+        page.click('#pl-str-parts button[data-view="daily"]')
+        g3 = page.evaluate(geo)
+        check(not g3['bad'] and g3['compact'] == g['compact'], f'{label}: 다른 보기에 갔다 돌아온 뒤 모양이 달라졌습니다 {g3["bad"][:3]} {g3["compact"]} / {g["compact"]}')
+        no_errors(page, label)
+        page.context.close()
+    check(seen['nonum'] >= 1, '가장 좁은 화면·가장 큰 글자에서 "안 들어가는 숫자를 숨기는 길"이 한 번은 쓰여야 합니다(시험 자료의 12.5): ' + str(seen))
+
+
+@test('8각형·부위 정하기·직접 정한 종목 줄: 폭 390·375·320, 어두운 화면, 큰 글자에서 글자가 겹치거나 넘치지 않고 누르는 곳이 44px 이상입니다')
 def t_parts_layout_radar_sheet(env):
     long_nm = '가짜로 아주 길게 지어 본 직접 입력 종목 이름입니다'
-    recs = [str_rec(6, [('팔굽혀펴기', [20, 18, 15], '회')]), str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
-            str_rec(2, [('팔굽혀펴기', [20, 18, 15], '회'), ('스쿼트', [20, 20, 20, 20], '회'), (long_nm, [5, 5], '회'), ('덤벨 컬', [5], '회')])]
-    settings = dict(DEFAULT_SETTINGS, strParts=[{'name': '내가 아주 길게 정해 본 종목 이름입니다', 'main': ['가슴', '어깨'], 'help': ['팔', '코어', '등']}])
+    recs = [str_rec(6, [('팔굽혀펴기', [20, 20, 10], '회')]), str_rec(4, [('윗몸일으키기', [30, 30, 30], '회')]),
+            str_rec(2, [('팔굽혀펴기', [20, 10], '회'), ('스쿼트', [20, 20, 20, 20], '회'), (long_nm, [5, 5], '회'), ('덤벨 컬', [5], '회')])]
+    settings = dict(DEFAULT_SETTINGS, strParts=[{'name': '내가 아주 길게 정해 본 종목 이름입니다', 'main': ['가슴', '어깨'], 'help': ['위팔 앞', '코어', '등']}])
     geo = """()=>{
       const card = document.querySelector('#pl-str-parts .chart-card'), c = card.getBoundingClientRect();
       const inter = (a, b) => a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
@@ -2887,7 +3300,9 @@ def t_parts_layout_radar_sheet(env):
         if(kids.length > 1 && inter(kids[0], kids[1])) bad.push('줄 안의 이름과 단추가 겹칩니다: ' + li.textContent.slice(0, 12));
         if(r.left < c.left - 1 || r.right > c.right + 1) bad.push('줄이 카드 밖으로 나갑니다: ' + li.textContent.slice(0, 12));
       });
-      return { bad, cardOverflow: card.scrollWidth > card.clientWidth + 1, svgW: sr ? sr.width : 0, ratio: sr ? sr.width / sr.height : 0, labels: L.length };
+      const seg = document.querySelector('#pl-str-parts .parts-view'), sb = seg ? Array.from(seg.querySelectorAll('button')).map(b => b.getBoundingClientRect()) : [];
+      sb.forEach((b, i) => { if(b.right > c.right + 1 || b.left < c.left - 1) bad.push('보기 단추가 카드 밖으로 나갑니다'); sb.slice(i + 1).forEach(o => { if(inter(b, o)) bad.push('보기 단추끼리 겹칩니다'); }); });
+      return { bad, cardOverflow: card.scrollWidth > card.clientWidth + 1, svgW: sr ? sr.width : 0, ratio: sr ? sr.width / sr.height : 0, labels: L.length, segBtns: sb.length };
     }"""
     for vw, dark, big in ((390, False, None), (375, False, '23px'), (320, False, None), (320, True, '26px'), (390, True, None)):
         label = f'폭 {vw} {"어둡게" if dark else "밝게"} {big or "기본 글자"}'
@@ -2896,23 +3311,24 @@ def t_parts_layout_radar_sheet(env):
         page.evaluate("document.querySelector('#pl-str-parts .parts-how').open = true")
         page.evaluate("document.getElementById('pl-str-parts').scrollIntoView({block:'start'})")
         page.wait_for_timeout(60)
-        audit(page, '#scr-stats', label + ' 6각형')
+        audit(page, '#scr-stats', label + ' 8각형')
         g = page.evaluate(geo)
         check(not g['bad'], f'{label}: ' + '; '.join(g['bad'][:4]))
         check(not g['cardOverflow'], f'{label}: 카드 안에서 가로로 넘칩니다')
-        eq(g['labels'], 6, '6각형 이름표 수')
-        check(g['svgW'] >= 90 and abs(g['ratio'] - 0.866) < 0.02, f'{label}: 6각형 그림이 너무 작거나 찌그러졌습니다 너비 {g["svgW"]:.0f}px 비율 {g["ratio"]:.3f}')
+        eq((g['labels'], g['segBtns']), (8, 3), '8각형 이름표 수·보기 단추 수')
+        check(g['svgW'] >= 80 and abs(g['ratio'] - 1) < 0.02, f'{label}: 8각형 그림이 너무 작거나 찌그러졌습니다 너비 {g["svgW"]:.0f}px 비율 {g["ratio"]:.3f}')
         shot(page, f'parts-radar-{vw}{"-dark" if dark else ""}{"-big" if big else ""}')
         page.evaluate("plSetPartsView('bars')")
         page.evaluate("document.getElementById('pl-str-parts').scrollIntoView({block:'start'})")
         audit(page, '#scr-stats', label + ' 막대')
         g = page.evaluate(geo)
-        eq(g['labels'], 0, '막대 보기에는 6각형 이름표가 없어야 합니다')
+        eq(g['labels'], 0, '막대 보기에는 8각형 이름표가 없어야 합니다')
         check(not g['bad'] and not g['cardOverflow'], f'{label} 막대: ' + '; '.join(g['bad'][:4]))
-        # 부위 정하기 화면
+        # 부위 정하기 화면(칩 16개)
         page.click('#pl-str-parts .parts-unk-list li:first-child button')
         page.wait_for_timeout(60)
         audit(page, '#pl-parts-overlay', label + ' 부위 정하기')
+        eq(sheet_state(page)['chips'], 16, '부위 정하기 칩 수(주로 8 + 거드는 8)')
         sg = page.evaluate("""()=>{
           const o = document.getElementById('pl-parts-overlay'), n = document.getElementById('pl-parts-name'), bad = [];
           if(o.scrollWidth > o.clientWidth + 1) bad.push('화면이 가로로 넘칩니다');
